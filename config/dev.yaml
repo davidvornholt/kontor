@@ -1,0 +1,11 @@
+# Shared non-secret development configuration, keyed like secrets/dev.yaml
+# (apps.<name>, packages.<name>). `just dev-env-generate` composes each
+# workspace's .env.local from the three dev layers. The local layer overrides
+# the shared layers. A key never lives in both this file and secrets/dev.yaml.
+apps:
+  cli:
+    # Local development database started by `just dev-db-start`.
+    DATABASE_URL: postgresql://kontor:kontor@127.0.0.1:5432/kontor_dev
+packages:
+  db:
+    DATABASE_URL: postgresql://kontor:kontor@127.0.0.1:5432/kontor_dev
