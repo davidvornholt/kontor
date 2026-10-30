@@ -8,7 +8,7 @@ import { runSync } from '../features/sync/sync';
 import { defineCommand, flag, UsageError } from '../shared/command-line';
 import { type Program, resolve } from '../shared/command-program';
 import { isIsoDate } from '../shared/dates';
-import { Settings } from '../shared/settings';
+import { Settings, sshOriginalCommand } from '../shared/settings';
 import {
   type CommandEffect,
   json,
@@ -119,15 +119,11 @@ export const runDoor = (line: string): CommandEffect => {
 const doorCommand = defineCommand(
   {
     name: 'door',
-    summary: 'Run an agent’s read-only command (the SSH door’s forced command)',
-    flags: {
-      sshCommand: flag.optionalText(
-        'command',
-        'The command line the agent sent, as one value (--ssh-command=...)',
-      ),
-    },
+    summary:
+      'Run the read-only command in SSH_ORIGINAL_COMMAND (the SSH door’s forced command)',
+    flags: {},
   },
-  (values): CommandEffect => runDoor(values.sshCommand ?? ''),
+  (): CommandEffect => Effect.flatMap(sshOriginalCommand, runDoor),
 );
 
 const migrateCommand = defineCommand(
@@ -150,7 +146,8 @@ const migrateCommand = defineCommand(
 // The idle command's interval does nothing but hold the event loop open.
 const keepAliveMillis = Duration.toMillis(Duration.minutes(1));
 
-// Keeps the app container running so the agent door can exec into it.
+// The app container only idles, so a release can prove with `kontor status`
+// that the image reaches the archive.
 const idleCommand = defineCommand(
   {
     name: 'idle',

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { asRole } from '@kontor/db/testing';
 import { Effect, Result } from 'effect';
 import { runLogin } from '../features/sync/login';
 import { runSync } from '../features/sync/sync';
@@ -89,6 +90,40 @@ describe('what the agent door reads', () => {
       expect(Date.parse(after.lastSyncAt ?? '')).toBeGreaterThan(
         Date.parse(status.lastSyncAt ?? ''),
       );
+    },
+    timeoutMs,
+  );
+
+  it(
+    'runs the line sshd passes in SSH_ORIGINAL_COMMAND',
+    async () => {
+      const kontorDoor = async (line: string) => {
+        const child = Bun.spawn(['bun', `${import.meta.dir}/cli.ts`, 'door'], {
+          // Environment variable names, as sshd and podman pass them.
+          env: Object.fromEntries([
+            ['PATH', Bun.env.PATH ?? ''],
+            ['DATABASE_URL', asRole(harness.database.url, 'kontor_reader')],
+            ['SSH_ORIGINAL_COMMAND', line],
+          ]),
+          stdout: 'pipe',
+          stderr: 'pipe',
+        });
+        return {
+          exitCode: await child.exited,
+          stdout: await new Response(child.stdout).text(),
+          stderr: await new Response(child.stderr).text(),
+        };
+      };
+      const status = await kontorDoor('status --json');
+      expect(status.exitCode).toBe(0);
+      expect(JSON.parse(status.stdout)).toMatchObject({
+        approvalNeeded: false,
+      });
+      const sync = await kontorDoor('sync');
+      expect(sync.exitCode).toBe(2);
+      expect(JSON.parse(sync.stderr)).toMatchObject({
+        error: { tag: 'UsageError' },
+      });
     },
     timeoutMs,
   );

@@ -45,11 +45,11 @@ The migrations create two roles where they don't exist: `kontor_sync` (insert an
 | `KONTOR_FINTS_PIN_FILE` | sync, login | A file holding the PIN. |
 | `KONTOR_FINTS_PRODUCT_ID_FILE` | sync, login | A file holding the FinTS product registration number. |
 
-Secrets are files, systemd credentials on prod-1, so they never appear in the environment. A value that still looks like a placeholder, such as `REPLACE_ME`, stops sync and login before they contact the bank.
+Secrets are files, so they never appear in the environment. A value that still looks like a placeholder, such as `REPLACE_ME`, stops sync and login before they contact the bank.
 
 ## Agent door
 
-Agents reach Kontor only over a restricted SSH key on prod-1 whose forced command ends in `kontor door --ssh-command=<line>`. The door splits the line itself, with no shell, and runs it only if it is one of the read commands: `status`, `accounts`, `balances`, `transactions` and `totals`. The door's container connects as `kontor_reader`, so even a command that slipped through could not write. The SSH setup lives in personal-infra.
+Agents reach Kontor only over a restricted SSH key on prod-1 whose forced command runs `kontor door`, which reads the agent's command line from `SSH_ORIGINAL_COMMAND`. The door splits the line itself, with no shell, and runs it only if it is one of the read commands: `status`, `accounts`, `balances`, `transactions` and `totals`. The door's container connects as `kontor_reader`, so even a command that slipped through could not write. The SSH setup lives in personal-infra.
 
 The agent skill is in `apps/cli/skills/kontor`. Don't install it globally: Kontor is for life threads, never for code repositories. Link it into the skills directory of each life-thread project that needs it. It expects an SSH host alias `kontor` on the workstation.
 

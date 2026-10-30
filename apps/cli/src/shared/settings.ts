@@ -7,9 +7,8 @@ import { SettingsError } from './errors/settings';
 // files opened, only by the commands that talk to the bank (sync and login),
 // so a read command never sees the PIN.
 
-// The bank connection as configured. Secrets are paths to files (systemd
-// credentials on prod-1), never values in the environment, where `podman
-// inspect` and /proc would show them.
+// The bank connection as configured. Secrets are paths to files, never values
+// in the environment, where `podman inspect` and /proc would show them.
 export type BankSettings = {
   readonly url: string | undefined;
   readonly bankCode: string | undefined;
@@ -77,3 +76,9 @@ export class Settings extends Context.Service<
     Effect.suspend(() => Settings.fromEnvironment(process.env)),
   );
 }
+
+// The command line an agent sent over SSH, which sshd hands the door's forced
+// command in SSH_ORIGINAL_COMMAND, so it never appears in an argument list.
+export const sshOriginalCommand: Effect.Effect<string> = Effect.sync(
+  () => process.env.SSH_ORIGINAL_COMMAND ?? '',
+);

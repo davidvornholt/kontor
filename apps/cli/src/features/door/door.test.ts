@@ -78,7 +78,7 @@ describe('what the door serves', () => {
     'sync',
     'login --retry-after-rejection',
     'migrate',
-    'door --ssh-command=sync',
+    'door',
     'idle',
     'kontor kontor status',
     '--json status',
