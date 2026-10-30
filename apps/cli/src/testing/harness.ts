@@ -1,3 +1,4 @@
+import { rm } from 'node:fs/promises';
 import { pgClientLayer } from '@kontor/db/connections';
 import {
   type ArchiveRole,
@@ -125,9 +126,7 @@ export const startHarness = async (
     },
     close: async () => {
       bank.stop();
-      await Promise.all(
-        Object.values(files).map((path) => Bun.file(path).delete()),
-      );
+      await rm(directory, { recursive: true, force: true });
       await database.drop();
     },
   };

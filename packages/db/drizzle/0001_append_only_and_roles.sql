@@ -1,7 +1,7 @@
--- The sync and read-only roles. On prod-1 the NixOS PostgreSQL module
--- creates them as peer-authenticated login roles before this runs, so this
--- block only creates them where they are missing (local development and CI),
--- and then without login.
+-- The sync and read-only roles. On prod-1 the host creates them as
+-- peer-authenticated login roles before this runs, so this block only creates
+-- them where they are missing (local development and CI), and then without
+-- login.
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'kontor_sync') THEN
