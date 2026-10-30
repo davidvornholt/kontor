@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'bun:test';
+import { Result } from 'effect';
+import { doorArguments, tokenize } from './door';
+
+const words = (line: string) => Result.getOrThrow(tokenize(line));
+
+const refusal = (line: string) => {
+  const result = doorArguments(line);
+  if (Result.isSuccess(result)) {
+    throw new Error(`"${line}" was let through`);
+  }
+  return result.failure;
+};
+
+describe('splitting a command line', () => {
+  it('splits on spaces and keeps quoted spaces', () => {
+    expect(words('transactions  --text "Amazon EU" --limit 5')).toEqual([
+      'transactions',
+      '--text',
+      'Amazon EU',
+      '--limit',
+      '5',
+    ]);
+    expect(words("totals --counterparty 'Kiosk am Ring'")).toEqual([
+      'totals',
+      '--counterparty',
+      'Kiosk am Ring',
+    ]);
+    expect(words('transactions --text ""')).toEqual([
+      'transactions',
+      '--text',
+      '',
+    ]);
+    expect(words(`--text="it's"`)).toEqual(["--text=it's"]);
+  });
+
+  it('gives shell syntax no meaning', () => {
+    expect(words('status; sync $(id) `id` | cat > /tmp/x')).toEqual([
+      'status;',
+      'sync',
+      '$(id)',
+      '`id`',
+      '|',
+      'cat',
+      '>',
+      '/tmp/x',
+    ]);
+  });
+
+  it('refuses control characters, unclosed quotes and long lines', () => {
+    expect(Result.isFailure(tokenize('status\nsync'))).toBe(true);
+    expect(Result.isFailure(tokenize('status\tx'))).toBe(true);
+    expect(Result.isFailure(tokenize('status\u0000'))).toBe(true);
+    expect(Result.isFailure(tokenize('--text "open'))).toBe(true);
+    expect(Result.isFailure(tokenize('x'.repeat(2001)))).toBe(true);
+    expect(Result.isSuccess(tokenize('x'.repeat(2000)))).toBe(true);
+  });
+});
+
+describe('what the door serves', () => {
+  it('passes read commands through, with or without the program name', () => {
+    expect(Result.getOrThrow(doorArguments('kontor status --json'))).toEqual([
+      'status',
+      '--json',
+    ]);
+    expect(Result.getOrThrow(doorArguments('totals --group-by month'))).toEqual(
+      ['totals', '--group-by', 'month'],
+    );
+  });
+
+  it('shows the help for an empty line', () => {
+    expect(Result.getOrThrow(doorArguments(''))).toEqual(['help']);
+    expect(Result.getOrThrow(doorArguments('kontor'))).toEqual(['help']);
+    expect(Result.getOrThrow(doorArguments('--help'))).toEqual(['help']);
+  });
+
+  it.each([
+    'sync',
+    'login --retry-after-rejection',
+    'migrate',
+    'door --ssh-command=sync',
+    'idle',
+    'kontor kontor status',
+    '--json status',
+    'Status',
+    'status;',
+  ])('refuses "%s"', (line) => {
+    expect(refusal(line)).toContain('is not available through the agent door');
+  });
+});

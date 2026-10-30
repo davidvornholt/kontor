@@ -1,0 +1,137 @@
+import { Effect, Result } from 'effect';
+import { currentApprovalStatus } from '../../shared/approval-state';
+import { Settings } from '../../shared/settings';
+import {
+  readBankConnection,
+  readLastBookings,
+  type SyncOutcome,
+  writeRun,
+} from './archive-writes';
+import { openSession } from './bank-session';
+import { readCredentials } from './credentials';
+import { fetchAccounts, giveUp } from './fetch';
+import {
+  nowIso,
+  runReport,
+  standardWindow,
+  stopOutcome,
+  today,
+} from './run-support';
+
+// `kontor sync`, run by the timer on prod-1: reads balances and recent
+// statements without anyone at hand to approve anything. It contacts the
+// bank only while the last approval is still valid and nothing since has
+// blocked syncing, so it never triggers a push David does not expect and
+// never repeats a login the bank refused (three wrong PINs lock online
+// banking).
+
+const reasonText: Record<string, string> = {
+  'never-approved': 'nobody has run kontor login yet',
+  expired: 'the last pushTAN approval has run out',
+  'bank-asked': 'the bank asked for a new pushTAN approval',
+  'bank-rejected': 'the bank refused the last attempt',
+};
+
+// A run that never reached the bank.
+const recordWithoutBank = (options: {
+  readonly id: string;
+  readonly startedAt: string;
+  readonly outcome: 'skipped' | 'error';
+  readonly message: string;
+}) =>
+  Effect.gen(function* () {
+    const finishedAt = yield* nowIso;
+    const summary = yield* writeRun({
+      id: options.id,
+      kind: 'sync',
+      startedAt: options.startedAt,
+      finishedAt,
+      outcome: options.outcome,
+      message: options.message,
+      answers: [],
+      accounts: [],
+      events: [],
+      connection: undefined,
+    });
+    return runReport({
+      kind: 'sync',
+      outcome: options.outcome,
+      message: options.message,
+      accounts: [],
+      summary,
+      warnings: [],
+    });
+  });
+
+export const runSync = Effect.fn('runSync')(function* () {
+  const settings = yield* Settings;
+  const id = crypto.randomUUID();
+  const startedAt = yield* nowIso;
+  const status = yield* currentApprovalStatus();
+  if (status.approvalNeeded) {
+    return yield* recordWithoutBank({
+      id,
+      startedAt,
+      outcome: 'skipped',
+      message: `Kontor did not contact the bank: ${reasonText[status.reason] ?? status.reason}. Run kontor login.`,
+    });
+  }
+  const stored = yield* readBankConnection();
+  if (stored === undefined) {
+    return yield* recordWithoutBank({
+      id,
+      startedAt,
+      outcome: 'skipped',
+      message:
+        'Kontor did not contact the bank: there is no bank connection yet. Run kontor login.',
+    });
+  }
+  const opened = yield* readCredentials(settings.bank).pipe(
+    Effect.flatMap((credentials) => openSession(credentials, stored)),
+    Effect.result,
+  );
+  if (Result.isFailure(opened)) {
+    return yield* recordWithoutBank({
+      id,
+      startedAt,
+      outcome: 'error',
+      message: opened.failure.message,
+    });
+  }
+  const session = opened.success;
+  const lastBookings = yield* readLastBookings();
+  const pass = yield* fetchAccounts(
+    session,
+    standardWindow(yield* today, lastBookings),
+    giveUp,
+  );
+  const finishedAt = yield* nowIso;
+  const ended =
+    pass.stop === undefined
+      ? { outcome: 'ok' as SyncOutcome, message: null, events: [] }
+      : stopOutcome(pass.stop, finishedAt, true);
+  const summary = yield* writeRun({
+    id,
+    kind: 'sync',
+    startedAt,
+    finishedAt,
+    outcome: ended.outcome,
+    message: ended.message,
+    answers: pass.answers,
+    accounts: pass.accounts,
+    events: ended.events,
+    connection: {
+      bankingInformation: session.bankingInformation(),
+      tanMethodId: stored.tanMethodId,
+      tanMediaName: session.tanMediaName(),
+    },
+  });
+  return runReport({
+    kind: 'sync',
+    outcome: ended.outcome,
+    message: ended.message,
+    accounts: pass.accounts,
+    summary,
+    warnings: pass.warnings,
+  });
+});

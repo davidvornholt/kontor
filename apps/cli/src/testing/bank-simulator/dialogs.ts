@@ -1,0 +1,191 @@
+import { requestApproval } from './approvals';
+import {
+  bankParameterSegments,
+  bankParameterVersion,
+  pushTanMethod,
+  sepaAccountSegment,
+  tanMediaSegment,
+  userParameterSegments,
+  userParameterVersion,
+} from './bank-parameters';
+import {
+  approvalValid,
+  type BankState,
+  type Dialog,
+  findSegment,
+  orderContext,
+  systemId,
+} from './bank-state';
+import {
+  balanceOrder,
+  orderResponse,
+  reachesBeyondExemption,
+  type StatementRequest,
+  statementOrder,
+} from './orders';
+import {
+  type RequestSegment,
+  type ResponseSegment,
+  segment,
+  segmentAnswers,
+} from './wire';
+
+// Dialog initialisation and the orders an initialised dialog serves.
+
+export const scaRequired = (): ResponseSegment =>
+  segmentAnswers([
+    { code: 9075, text: 'Starke Kundenauthentifizierung notwendig.' },
+  ]);
+
+const executed = (segNr: number): ResponseSegment =>
+  segmentAnswers([{ code: 20, text: 'Der Auftrag wurde ausgeführt.' }], segNr);
+
+// The bank's and the user's parameters, sent when the client's copies are
+// older than the bank's.
+const initPayload = (
+  state: BankState,
+  request: ReadonlyArray<RequestSegment>,
+): ReadonlyArray<ResponseSegment> => {
+  const hkidn = findSegment(request, 'HKIDN');
+  const hkvvb = findSegment(request, 'HKVVB') as
+    | { readonly bpdVersion?: number; readonly updVersion?: number }
+    | undefined;
+  const { bankCode, login, holder } = state.options;
+  return [
+    segmentAnswers(
+      [
+        { code: 20, text: 'Der Auftrag wurde ausgeführt.' },
+        {
+          code: 3920,
+          text: 'Zugelassene Zwei-Schritt-Verfahren für den Benutzer.',
+          params: ['912', String(pushTanMethod)],
+        },
+        { code: 901, text: 'PIN gültig.' },
+      ],
+      hkidn?.header.segNr,
+    ),
+    ...((hkvvb?.bpdVersion ?? 0) < bankParameterVersion
+      ? bankParameterSegments({ bankCode, decoupled: state.decoupled })
+      : []),
+    ...((hkvvb?.updVersion ?? 0) < userParameterVersion
+      ? userParameterSegments({
+          bankCode,
+          login,
+          holder,
+          accounts: state.accounts,
+        })
+      : []),
+    ...(findSegment(request, 'HKSYN') === undefined
+      ? []
+      : [segment('HISYN', 4, { systemId })]),
+  ];
+};
+
+export const initDialog = (
+  state: BankState,
+  dialog: Dialog,
+  request: ReadonlyArray<RequestSegment>,
+): ReadonlyArray<ResponseSegment> => {
+  const hktan = findSegment(request, 'HKTAN') as
+    | (RequestSegment & { readonly tanProcess?: string })
+    | undefined;
+  const signature = findSegment(request, 'HNSHK') as
+    | { readonly secFunc?: number }
+    | undefined;
+  const payload = () => initPayload(state, request);
+  // Without the two-step method (security function 999, the one-step
+  // method) the bank only hands out its parameters, as for the first
+  // contact of a new client; the dialog then accepts no orders.
+  if (signature?.secFunc !== pushTanMethod) {
+    return payload();
+  }
+  if (hktan?.tanProcess !== '4') {
+    return [scaRequired()];
+  }
+  if (approvalValid(state)) {
+    dialog.ready = true;
+    return [
+      ...payload(),
+      segmentAnswers(
+        [
+          {
+            code: 3076,
+            text: 'Starke Kundenauthentifizierung nicht notwendig.',
+          },
+        ],
+        hktan.header.segNr,
+      ),
+      segment('HITAN', 7, { tanProcess: '4', orderReference: 'noref' }),
+    ];
+  }
+  return requestApproval(state, dialog, 'init', {
+    tanRefSegNr: hktan.header.segNr,
+    result: () => {
+      state.approvalGrantedAt = state.now();
+      dialog.ready = true;
+      dialog.approvedHere = true;
+      return payload();
+    },
+  });
+};
+
+// Statements reaching past the 90-day exemption need an approval unless
+// the dialog's own initialisation was approved; a continuation of an order
+// already answered needs none.
+const statementResponse = (
+  state: BankState,
+  dialog: Dialog,
+  request: ReadonlyArray<RequestSegment>,
+  order: { readonly segNr: number; readonly statement: StatementRequest },
+): ReadonlyArray<ResponseSegment> => {
+  const { statement } = order;
+  const result = () =>
+    orderResponse(statementOrder(orderContext(state), statement), order.segNr);
+  const hktan = findSegment(request, 'HKTAN');
+  const needsApproval =
+    hktan !== undefined &&
+    statement.continuationMark === undefined &&
+    !dialog.approvedHere &&
+    (state.statementsNeedApproval ||
+      reachesBeyondExemption(orderContext(state), statement));
+  return needsApproval
+    ? requestApproval(state, dialog, 'order', {
+        tanRefSegNr: hktan.header.segNr,
+        result,
+      })
+    : result();
+};
+
+export const handleOrders = (
+  state: BankState,
+  dialog: Dialog,
+  request: ReadonlyArray<RequestSegment>,
+): ReadonlyArray<ResponseSegment> =>
+  request.flatMap((order): ReadonlyArray<ResponseSegment> => {
+    const { segNr } = order.header;
+    switch (order.header.segId) {
+      case 'HKSAL':
+        return orderResponse(
+          balanceOrder(orderContext(state), { account: order.account }),
+          segNr,
+        );
+      case 'HKCAZ':
+      case 'HKKAZ':
+        return statementResponse(state, dialog, request, {
+          segNr,
+          statement: { ...order, segId: order.header.segId },
+        });
+      case 'HKSPA':
+        return [
+          executed(segNr),
+          sepaAccountSegment({
+            bankCode: state.options.bankCode,
+            accounts: state.accounts,
+          }),
+        ];
+      case 'HKTAB':
+        return [executed(segNr), tanMediaSegment()];
+      default:
+        return [];
+    }
+  });

@@ -2,6 +2,15 @@
   "$schema": "https://turbo.build/schema.json",
   "agentGuidance": false,
   "globalDependencies": ["biome.jsonc", "biome.base.jsonc"],
+  "globalEnv": [
+    "DATABASE_URL",
+    "KONTOR_APPROVAL_VALIDITY_DAYS",
+    "KONTOR_FINTS_BANK_CODE",
+    "KONTOR_FINTS_LOGIN_FILE",
+    "KONTOR_FINTS_PIN_FILE",
+    "KONTOR_FINTS_PRODUCT_ID_FILE",
+    "KONTOR_FINTS_URL"
+  ],
   "tasks": {
     "//#lint": {
       "outputs": []

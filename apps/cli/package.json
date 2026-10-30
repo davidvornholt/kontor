@@ -1,0 +1,24 @@
+{
+  "name": "@kontor/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "kontor": "./src/app/cli.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@effect/sql-pg": "^4.1.1",
+    "@kontor/db": "workspace:*",
+    "effect": "^4.1.1",
+    "lib-fints": "1.5.3"
+  },
+  "devDependencies": {
+    "@davidvornholt/typescript-config": "workspace:*",
+    "@types/bun": "^1.4.4",
+    "typescript": "7.0.2"
+  }
+}

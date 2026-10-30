@@ -1,0 +1,207 @@
+import { addDays } from '../../shared/dates';
+import { checkCredentials, pollApproval } from './approvals';
+import {
+  answerCodes,
+  approvalValid,
+  type BankState,
+  bankDay,
+  createBankState,
+  type Dialog,
+  findSegment,
+  type LoggedMessage,
+  nextId,
+  type SimulatedBankOptions,
+  textFor,
+} from './bank-state';
+import { handleOrders, initDialog, scaRequired } from './dialogs';
+import type { SimulatedAccount } from './statements';
+import {
+  decodeRequest,
+  encodeBody,
+  encodeResponse,
+  messageAnswers,
+  type RequestSegment,
+  type ResponseSegment,
+  segmentAnswers,
+} from './wire';
+
+// A Sparkasse-like FinTS server on 127.0.0.1 for tests. It keeps the state a
+// real bank keeps between dialogs: whether a pushTAN approval is still valid
+// (90 days by default), how many wrong PINs came in a row (three lock the
+// login), and approvals waiting in the app. Tests steer it through
+// `controls`, and read `log` to see what reached it. The log never holds a
+// PIN.
+
+export type { LoggedMessage, SimulatedBankOptions } from './bank-state';
+
+type Handled = {
+  readonly dialogId: string;
+  readonly segments: ReadonlyArray<ResponseSegment>;
+};
+
+// Orders that need no approval (SEPA account details, TAN media) are served
+// in any initialised dialog, as banks do.
+const needsReadyDialog = (request: ReadonlyArray<RequestSegment>): boolean =>
+  request.some(
+    (value) =>
+      value.header.segId.startsWith('HK') &&
+      value.header.segId !== 'HKSPA' &&
+      value.header.segId !== 'HKTAB',
+  );
+
+// A message in a dialog whose credentials checked out.
+const route = (
+  state: BankState,
+  dialog: Dialog,
+  request: ReadonlyArray<RequestSegment>,
+): ReadonlyArray<ResponseSegment> => {
+  const hktan = findSegment(request, 'HKTAN') as
+    | (RequestSegment & { readonly tanProcess?: string })
+    | undefined;
+  if (findSegment(request, 'HKEND') !== undefined) {
+    state.dialogs.delete(dialog.id);
+    return [messageAnswers([{ code: 100, text: textFor[100] ?? '' }])];
+  }
+  if (hktan?.tanProcess === 'S') {
+    return pollApproval(state, dialog, hktan);
+  }
+  if (findSegment(request, 'HKIDN') !== undefined) {
+    return initDialog(state, dialog, request);
+  }
+  if (!dialog.ready && needsReadyDialog(request)) {
+    return [scaRequired()];
+  }
+  return handleOrders(state, dialog, request);
+};
+
+const handleMessage = (
+  state: BankState,
+  request: ReadonlyArray<RequestSegment>,
+): Handled => {
+  const header = findSegment(request, 'HNHBK') as
+    | { readonly dialogId?: string }
+    | undefined;
+  const requestedId = header?.dialogId ?? '0';
+  const dialog =
+    requestedId === '0'
+      ? { id: nextId(state, 'SIM-DIALOG'), ready: false, approvedHere: false }
+      : state.dialogs.get(requestedId);
+  if (dialog === undefined) {
+    return {
+      dialogId: requestedId,
+      segments: [segmentAnswers([{ code: 9800, text: 'Dialog abgebrochen.' }])],
+    };
+  }
+  state.dialogs.set(dialog.id, dialog);
+  const credentialFailure = checkCredentials(state, request);
+  if (credentialFailure !== undefined) {
+    state.dialogs.delete(dialog.id);
+    return { dialogId: dialog.id, segments: credentialFailure };
+  }
+  return { dialogId: dialog.id, segments: route(state, dialog, request) };
+};
+
+// The message-level answer summarises the worst segment-level one.
+const messageCodeFor = (codes: ReadonlyArray<number>): number => {
+  const worst = Math.max(0, ...codes);
+  if (worst >= 9000) {
+    return 9050;
+  }
+  return worst >= 3000 ? 3060 : 10;
+};
+
+const respond = (state: BankState, body: string): string => {
+  const request = decodeRequest(body);
+  const header = findSegment(request, 'HNHBK') as
+    | { readonly msgNr?: number }
+    | undefined;
+  const { dialogId, segments } = handleMessage(state, request);
+  const hasMessageAnswer = segments.some(
+    (value) => value.kind === 'structured' && value.segId === 'HIRMG',
+  );
+  const messageCode = messageCodeFor(answerCodes(segments));
+  const all = hasMessageAnswer
+    ? segments
+    : [
+        messageAnswers([
+          { code: messageCode, text: textFor[messageCode] ?? '' },
+        ]),
+        ...segments,
+      ];
+  const tanProcess = (
+    findSegment(request, 'HKTAN') as
+      | { readonly tanProcess?: string }
+      | undefined
+  )?.tanProcess;
+  state.log.push({
+    dialogId,
+    segments: request.map((value) => value.header.segId),
+    ...(tanProcess === undefined ? {} : { tanProcess }),
+    answers: answerCodes(all),
+  });
+  return encodeResponse({
+    dialogId,
+    msgNr: header?.msgNr ?? 1,
+    bankCode: state.options.bankCode,
+    login: state.options.login,
+    now: state.now(),
+    segments: all,
+  });
+};
+
+const controlsFor = (state: BankState) => ({
+  // Polls answered "still waiting" before an approval goes through.
+  approveAfterPolls: (polls: number) => {
+    state.approveAfterPolls = polls;
+  },
+  rejectApprovals: (reject: boolean) => {
+    state.rejectApprovals = reject;
+  },
+  // Ask for an approval on every statement order, as a bank may at any
+  // time.
+  requireApprovalForStatements: (required: boolean) => {
+    state.statementsNeedApproval = required;
+  },
+  // Forget the last approval, as when the bank's own period runs out before
+  // Kontor expects it to.
+  expireApproval: () => {
+    state.approvalGrantedAt = undefined;
+  },
+  setPin: (pin: string) => {
+    state.pin = pin;
+  },
+  setAccounts: (accounts: ReadonlyArray<SimulatedAccount>) => {
+    state.accounts = [...accounts];
+  },
+  setPageSize: (pageSize: number) => {
+    state.pageSize = pageSize;
+  },
+});
+
+export const startSimulatedBank = (options: SimulatedBankOptions) => {
+  const state = createBankState(options);
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: async (request) =>
+      new Response(encodeBody(respond(state, await request.text())), {
+        headers: { 'content-type': 'text/plain' },
+      }),
+  });
+  return {
+    url: `http://127.0.0.1:${server.port}/`,
+    log: state.log as ReadonlyArray<LoggedMessage>,
+    controls: controlsFor(state),
+    status: () => ({
+      approvalGrantedAt: state.approvalGrantedAt,
+      approvalValid: approvalValid(state),
+      locked: state.locked,
+      wrongPinsInARow: state.wrongPinsInARow,
+      today: bankDay(state),
+      exemptionStart: addDays(bankDay(state), -90),
+    }),
+    stop: () => server.stop(true),
+  };
+};
+
+export type SimulatedBank = ReturnType<typeof startSimulatedBank>;

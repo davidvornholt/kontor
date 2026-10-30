@@ -1,0 +1,133 @@
+import { bankToday } from '../../shared/dates';
+import type { DecoupledTiming } from './bank-parameters';
+import type { OrderContext } from './orders';
+import type { SimulatedAccount } from './statements';
+import type { Answer, RequestSegment, ResponseSegment } from './wire';
+
+// What the simulated bank keeps between messages and dialogs, as a real
+// bank does: whether a pushTAN approval is still valid, how many wrong PINs
+// came in a row, the open dialogs and the approvals waiting in the app.
+
+export type SimulatedBankOptions = {
+  readonly login: string;
+  readonly pin: string;
+  readonly bankCode: string;
+  readonly holder: string;
+  readonly accounts: ReadonlyArray<SimulatedAccount>;
+  readonly now?: () => Date;
+  readonly pageSize?: number;
+  readonly approvalValidityDays?: number;
+  readonly decoupled?: DecoupledTiming;
+};
+
+export type LoggedMessage = {
+  readonly dialogId: string;
+  readonly segments: ReadonlyArray<string>;
+  readonly tanProcess?: string;
+  readonly answers: ReadonlyArray<number>;
+};
+
+export type Dialog = {
+  readonly id: string;
+  ready: boolean;
+  approvedHere: boolean;
+};
+
+export type PendingApproval = {
+  readonly dialogId: string;
+  readonly kind: 'init' | 'order';
+  polls: number;
+  readonly result: () => ReadonlyArray<ResponseSegment>;
+};
+
+export type BankState = {
+  readonly options: SimulatedBankOptions;
+  readonly decoupled: DecoupledTiming;
+  readonly now: () => Date;
+  readonly approvalValidityDays: number;
+  pin: string;
+  accounts: ReadonlyArray<SimulatedAccount>;
+  pageSize: number;
+  approvalGrantedAt: Date | undefined;
+  wrongPinsInARow: number;
+  locked: boolean;
+  approveAfterPolls: number;
+  rejectApprovals: boolean;
+  statementsNeedApproval: boolean;
+  readonly dialogs: Map<string, Dialog>;
+  readonly pending: Map<string, PendingApproval>;
+  counter: number;
+  readonly log: Array<LoggedMessage>;
+};
+
+export const createBankState = (options: SimulatedBankOptions): BankState => ({
+  options,
+  decoupled: options.decoupled ?? {
+    maxStatusRequests: 10,
+    waitBeforeFirstStatusRequest: 0,
+    waitBetweenStatusRequests: 0,
+  },
+  now: options.now ?? (() => new Date()),
+  approvalValidityDays: options.approvalValidityDays ?? 90,
+  pin: options.pin,
+  accounts: [...options.accounts],
+  pageSize: options.pageSize ?? 50,
+  approvalGrantedAt: undefined,
+  wrongPinsInARow: 0,
+  locked: false,
+  approveAfterPolls: 1,
+  rejectApprovals: false,
+  statementsNeedApproval: false,
+  dialogs: new Map(),
+  pending: new Map(),
+  counter: 0,
+  log: [],
+});
+
+export const nextId = (state: BankState, prefix: string): string => {
+  state.counter += 1;
+  return `${prefix}-${state.counter}`;
+};
+
+export const bankDay = (state: BankState): string =>
+  bankToday(state.now().getTime());
+
+export const orderContext = (state: BankState): OrderContext => ({
+  bankCode: state.options.bankCode,
+  today: bankDay(state),
+  pageSize: state.pageSize,
+  accounts: state.accounts,
+});
+
+export const approvalValid = (state: BankState): boolean =>
+  state.approvalGrantedAt !== undefined &&
+  state.now().getTime() <
+    state.approvalGrantedAt.getTime() +
+      state.approvalValidityDays * 24 * 60 * 60 * 1000;
+
+export const systemId = 'SIM-SYSTEM-0001';
+
+export const textFor: Record<number, string> = {
+  10: 'Nachricht entgegengenommen.',
+  100: 'Dialog beendet.',
+  3060: 'Bitte beachten Sie die enthaltenen Warnungen/Hinweise.',
+  9050: 'Die Nachricht enthält Fehler.',
+};
+
+export const findSegment = (
+  request: ReadonlyArray<RequestSegment>,
+  segId: string,
+): RequestSegment | undefined =>
+  request.find((candidate) => candidate.header.segId === segId);
+
+export const answerCodes = (
+  segments: ReadonlyArray<ResponseSegment>,
+): ReadonlyArray<number> =>
+  segments.flatMap((value) =>
+    value.kind === 'structured' &&
+    (value.segId === 'HIRMS' || value.segId === 'HIRMG')
+      ? (value.fields.answers as ReadonlyArray<Answer>).map(
+          (answer) => answer.code,
+        )
+      : [],
+  );

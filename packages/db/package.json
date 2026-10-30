@@ -1,0 +1,31 @@
+{
+  "name": "@kontor/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./schema": "./src/schema.ts",
+    "./connections": "./src/connections.ts",
+    "./migrate": "./src/migrate.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "test": "bun test",
+    "db:generate": "bun --env-file=.env.local run drizzle-kit generate",
+    "db:migrate": "bun --env-file=.env.local run src/migrate-cli.ts"
+  },
+  "dependencies": {
+    "@effect/sql-pg": "^4.1.1",
+    "drizzle-orm": "^0.45.3",
+    "effect": "^4.1.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@davidvornholt/typescript-config": "workspace:*",
+    "@types/bun": "^1.4.4",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
+    "typescript": "7.0.2"
+  }
+}

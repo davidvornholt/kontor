@@ -1,0 +1,189 @@
+import process from 'node:process';
+import { createPool } from '@kontor/db/connections';
+import { migrateDatabase } from '@kontor/db/migrate';
+import { Duration, Effect, Result } from 'effect';
+import { doorArguments } from '../features/door/door';
+import { runLogin } from '../features/sync/login';
+import { runSync } from '../features/sync/sync';
+import { defineCommand, flag, UsageError } from '../shared/command-line';
+import { type Program, resolve } from '../shared/command-program';
+import { isIsoDate } from '../shared/dates';
+import { Settings } from '../shared/settings';
+import {
+  type CommandEffect,
+  json,
+  printed,
+  reportOutcome,
+} from './command-support';
+import { readCommands } from './read-commands';
+
+const footer =
+  'Kontor reads David’s bank accounts into an append-only archive. Only sync and login talk to the bank.';
+
+const syncCommand = defineCommand(
+  {
+    name: 'sync',
+    summary: 'Archive balances and recent bookings (run by the timer)',
+    description:
+      'Archives balances and the bookings of the last 85 days. Contacts the bank only while the last pushTAN approval is valid and nothing since has blocked syncing; otherwise records a skipped run.',
+    flags: {},
+  },
+  (): CommandEffect => runSync().pipe(Effect.map(reportOutcome)),
+);
+
+// How often login asks the bank whether David approved, at the least, and
+// how long it waits for the approval before leaving it for the next login.
+const minPollInterval = Duration.fromInputUnsafe('2 seconds');
+const approvalTimeout = Duration.fromInputUnsafe('5 minutes');
+
+const say = (line: string) =>
+  Effect.sync(() => {
+    process.stderr.write(`${line}\n`);
+  });
+
+const loginCommand = defineCommand(
+  {
+    name: 'login',
+    summary:
+      'Approve Kontor’s bank access with S-pushTAN (David, at a terminal)',
+    description:
+      'Opens a bank dialog David approves in the S-pushTAN app, which lets kontor sync run unattended for about 90 days, and fetches the accounts. With --history-from it also fetches older bookings, which the bank lets through only with another approval.',
+    flags: {
+      historyFrom: flag.optionalText(
+        'date',
+        'Also fetch bookings from this day on (YYYY-MM-DD)',
+      ),
+      tanMedia: flag.optionalText(
+        'name',
+        'The S-pushTAN device name, if the bank asks for one',
+      ),
+      retryAfterRejection: flag.switch(
+        'Try again after the bank refused the last attempt',
+      ),
+      fresh: flag.switch('Fetch the bank’s parameters again, as on first use'),
+    },
+  },
+  (values): CommandEffect =>
+    Effect.gen(function* () {
+      if (process.stdin.isTTY !== true) {
+        return yield* new UsageError({
+          message:
+            'kontor login waits for a pushTAN approval; run it at a terminal.',
+        });
+      }
+      if (values.historyFrom !== undefined && !isIsoDate(values.historyFrom)) {
+        return yield* new UsageError({
+          message: `--history-from must be a date like 2025-01-01, not "${values.historyFrom}"`,
+        });
+      }
+      const report = yield* runLogin({
+        historyFrom: values.historyFrom,
+        tanMedia: values.tanMedia,
+        retryAfterRejection: values.retryAfterRejection,
+        fresh: values.fresh,
+        say,
+        minPollInterval,
+        approvalTimeout,
+      });
+      return reportOutcome(report);
+    }),
+);
+
+export const doorProgram: Program<CommandEffect> = {
+  name: 'kontor',
+  summary: 'Kontor through the agent door: read-only queries of the archive.',
+  footer:
+    'Amounts are signed (negative is money out). Use totals for sums. Sync and login are not available here.',
+  commands: readCommands,
+};
+
+// Runs what the agent asked for, if the door serves it.
+export const runDoor = (line: string): CommandEffect => {
+  const args = doorArguments(line);
+  if (Result.isFailure(args)) {
+    return Effect.fail(new UsageError({ message: args.failure }));
+  }
+  const resolution = resolve(doorProgram, args.success);
+  if (resolution._tag === 'Invalid') {
+    return Effect.fail(resolution.error);
+  }
+  if (resolution._tag === 'Help') {
+    return Effect.sync(() => {
+      process.stdout.write(`${resolution.text}\n`);
+      return printed(false);
+    });
+  }
+  return resolution.value;
+};
+
+const doorCommand = defineCommand(
+  {
+    name: 'door',
+    summary: 'Run an agent’s read-only command (the SSH door’s forced command)',
+    flags: {
+      sshCommand: flag.optionalText(
+        'command',
+        'The command line the agent sent, as one value (--ssh-command=...)',
+      ),
+    },
+  },
+  (values): CommandEffect => runDoor(values.sshCommand ?? ''),
+);
+
+const migrateCommand = defineCommand(
+  {
+    name: 'migrate',
+    summary: 'Apply the database migrations (needs the owner role)',
+    flags: {},
+  },
+  (): CommandEffect =>
+    Effect.gen(function* () {
+      const settings = yield* Settings;
+      const pool = createPool(settings.databaseUrl);
+      yield* migrateDatabase(pool).pipe(
+        Effect.ensuring(Effect.promise(() => pool.end())),
+      );
+      return json({ migrated: true });
+    }),
+);
+
+// The idle command's interval does nothing but hold the event loop open.
+const keepAliveMillis = Duration.toMillis(Duration.minutes(1));
+
+// Keeps the app container running so the agent door can exec into it.
+const idleCommand = defineCommand(
+  {
+    name: 'idle',
+    summary: 'Wait until stopped (the app container’s main process)',
+    flags: {},
+  },
+  (): CommandEffect =>
+    Effect.callback<void>((resume) => {
+      const keepAlive = setInterval(() => undefined, keepAliveMillis);
+      const stop = () => {
+        clearInterval(keepAlive);
+        resume(Effect.void);
+      };
+      process.once('SIGTERM', stop);
+      process.once('SIGINT', stop);
+      return Effect.sync(() => {
+        clearInterval(keepAlive);
+        process.off('SIGTERM', stop);
+        process.off('SIGINT', stop);
+      });
+    }).pipe(Effect.as(printed(false))),
+);
+
+export const program: Program<CommandEffect> = {
+  name: 'kontor',
+  summary: 'Kontor: David’s bank accounts, read and archived.',
+  footer,
+  commands: [
+    ...readCommands,
+    syncCommand,
+    loginCommand,
+    doorCommand,
+    migrateCommand,
+    idleCommand,
+  ],
+};

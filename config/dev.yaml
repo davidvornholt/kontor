@@ -5,7 +5,7 @@
 apps:
   cli:
     # Local development database started by `just dev-db-start`.
-    DATABASE_URL: postgresql://kontor:kontor@127.0.0.1:5432/kontor_dev
+    DATABASE_URL: postgresql://kontor:kontor@127.0.0.1:15435/kontor_dev
 packages:
   db:
-    DATABASE_URL: postgresql://kontor:kontor@127.0.0.1:5432/kontor_dev
+    DATABASE_URL: postgresql://kontor:kontor@127.0.0.1:15435/kontor_dev
