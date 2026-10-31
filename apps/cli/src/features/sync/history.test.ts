@@ -76,7 +76,6 @@ describe('a login with older history', () => {
       ).length;
       const report = await harness.run(runLogin(options));
       expect(report.outcome).toBe('ok');
-      expect(report.warnings).toEqual([]);
       // The current account's three bookings from 95 to 150 days ago.
       expect(report.transactionsAdded).toBe(3);
       const dates = await bookingDates();

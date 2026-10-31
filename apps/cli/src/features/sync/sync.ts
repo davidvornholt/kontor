@@ -59,7 +59,6 @@ const recordWithoutBank = (options: {
       message: options.message,
       accounts: [],
       summary,
-      warnings: [],
     });
   });
 
@@ -132,6 +131,5 @@ export const runSync = Effect.fn('runSync')(function* () {
     message: ended.message,
     accounts: pass.accounts,
     summary,
-    warnings: pass.warnings,
   });
 });

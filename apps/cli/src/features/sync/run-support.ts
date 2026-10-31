@@ -64,7 +64,6 @@ export type RunReport = {
   readonly transactionsFetched: number;
   readonly transactionsAdded: number;
   readonly balancesAdded: number;
-  readonly warnings: ReadonlyArray<string>;
 };
 
 export const runReport = (options: {
@@ -73,7 +72,6 @@ export const runReport = (options: {
   readonly message: string | null;
   readonly accounts: ReadonlyArray<AccountData>;
   readonly summary: WriteSummary;
-  readonly warnings: ReadonlyArray<string>;
 }): RunReport => ({
   kind: options.kind,
   outcome: options.outcome,
@@ -85,7 +83,6 @@ export const runReport = (options: {
   ),
   transactionsAdded: options.summary.transactionsAdded,
   balancesAdded: options.summary.balancesAdded,
-  warnings: options.warnings,
 });
 
 // How a pass that stopped early ends the run. A refusal or an approval

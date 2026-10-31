@@ -51,7 +51,6 @@ export type PassResult = {
   readonly accounts: ReadonlyArray<AccountData>;
   readonly answers: ReadonlyArray<BankAnswer>;
   readonly stop: Stop | undefined;
-  readonly warnings: ReadonlyArray<string>;
 };
 
 export type StatementWindow = { readonly from: string; readonly to: string };
@@ -159,7 +158,6 @@ const fetchStatements = (request: {
 type AccountStep = {
   readonly data: AccountData | undefined;
   readonly answers: ReadonlyArray<BankAnswer>;
-  readonly warnings: ReadonlyArray<string>;
   readonly stop: Stop | undefined;
 };
 
@@ -188,7 +186,6 @@ const fetchAccount = (
       return {
         data: undefined,
         answers: balanceAnswers,
-        warnings: [],
         stop: balanceStop,
       };
     }
@@ -212,7 +209,6 @@ const fetchAccount = (
         transactions: statements?.transactions ?? [],
       },
       answers: [...balanceAnswers, ...(statements?.answers ?? [])],
-      warnings: [],
       stop: statements?.stop,
     };
   }).pipe(
@@ -221,7 +217,6 @@ const fetchAccount = (
         Effect.succeed({
           data: undefined,
           answers: [],
-          warnings: [],
           stop: { _tag: 'Failed', message: error.message },
         }),
     ),
@@ -235,17 +230,15 @@ export const fetchAccounts = (
   Effect.gen(function* () {
     const accounts: Array<AccountData> = [];
     const answers: Array<BankAnswer> = [];
-    const warnings: Array<string> = [];
     for (const account of session.accounts()) {
       const step = yield* fetchAccount(session, account, windowFor, approver);
       answers.push(...step.answers);
-      warnings.push(...step.warnings);
       if (step.data !== undefined) {
         accounts.push(step.data);
       }
       if (step.stop !== undefined) {
-        return { accounts, answers, stop: step.stop, warnings };
+        return { accounts, answers, stop: step.stop };
       }
     }
-    return { accounts, answers, stop: undefined, warnings };
+    return { accounts, answers, stop: undefined };
   });

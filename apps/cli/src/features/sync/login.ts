@@ -296,7 +296,7 @@ export const runLogin = Effect.fn('runLogin')(function* (
           ),
           waitForApproval(session, options),
         )
-      : { accounts: [], answers: [], stop: undefined, warnings: [] };
+      : { accounts: [], answers: [], stop: undefined };
   const finishedAt = yield* nowIso;
   // A refusal or an approval nobody gave while reading the accounts blocks
   // syncs until the next login, as one during authentication does.
@@ -330,6 +330,5 @@ export const runLogin = Effect.fn('runLogin')(function* (
     message: ended.message,
     accounts: pass.accounts,
     summary,
-    warnings: pass.warnings,
   });
 });
