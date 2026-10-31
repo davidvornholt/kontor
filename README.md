@@ -18,7 +18,7 @@ Known gaps, which Kontor handles in `apps/cli/src/features/sync/bank-session.ts`
 
 ## Approvals and blocked syncs
 
-Syncing stops when the bank asks for a TAN mid-sync, when it refuses anything (a 9xxx answer, such as a wrong PIN), when an approval the bank asks for during a login is declined or left unanswered, or when the approval's assumed validity runs out. It stays stopped until David runs `kontor login` at a terminal and approves the push in S-pushTAN.
+Syncing stops when the bank asks for a TAN mid-sync, when it refuses anything (a 9xxx answer, such as a wrong PIN), when an approval the bank asks for during a login is declined or left unanswered, or when the approval's assumed validity runs out. It stays stopped until David runs `kontor login` at a terminal and completes any approval the bank asks for.
 
 Never retry a refused login blindly: three wrong PINs in a row lock David's online banking. If the refusal names the PIN or login name, correct that secret first. `kontor login` tries again after a refusal only with `--retry-after-rejection`.
 
@@ -26,13 +26,11 @@ Never retry a refused login blindly: three wrong PINs in a row lock David's onli
 
 ## Archive
 
-PostgreSQL holds the archive. Every archive table rejects UPDATE, DELETE and TRUNCATE through triggers, for the owner too; `bank_connection` is the one mutable table, and holds what lib-fints needs to resume talking to the bank. A booking is identified by a fingerprint of its fields plus its occurrence among identical bookings on the same day, so overlapping fetches add each booking once. A switch between CAMT and MT940 changes fingerprints and would archive the same bookings again.
-
-The migrations create two roles where they don't exist: `kontor_sync` (insert and read the archive, update the connection) and `kontor_reader` (read the archive, never the connection).
+PostgreSQL holds the archive. A switch between CAMT and MT940 changes the bookings' fingerprints and would archive the same bookings again.
 
 ## Agent door
 
-Agents reach Kontor only over a restricted SSH key on prod-1 whose forced command is `kontor door`. The door runs only the read commands, and its container connects as `kontor_reader`, so even a command that slipped through could not write. The SSH setup lives in personal-infra.
+Agents reach Kontor only over a restricted SSH key on prod-1, whose forced command ends in `kontor door` inside a fresh reader container. The door runs only the read commands, and its container connects as `kontor_reader`, so even a command that slipped through could not write. The SSH setup lives in personal-infra.
 
 The agent skill is in `apps/cli/skills/kontor`. Don't install it globally: Kontor is for life threads, never for code repositories. Link it into the skills directory of each life-thread project that needs it. It expects an SSH host alias `kontor` on the workstation.
 
