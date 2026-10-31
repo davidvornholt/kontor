@@ -58,6 +58,56 @@ jobs:
           DATABASE_URL: postgresql://app:app@127.0.0.1:5432/app
         run: bash apps/cli/scripts/container-smoke.sh kontor:pull-request
 
+  gate:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      gated-sha: ${{ steps.gate.outputs.sha }}
+    steps:
+      - name: Require the standards gate for this exact commit
+        id: gate
+        env:
+          GATE_JOB: check
+          GATE_WORKFLOW: standards.yml
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          deadline=$(($(date -u +%s) + 2400))
+          while :; do
+            run=$(gh api \
+              "repos/$REPOSITORY/actions/workflows/$GATE_WORKFLOW/runs?head_sha=$SHA&event=push&per_page=1" \
+              --jq '.workflow_runs[0] // empty')
+            if [ -n "$run" ] && [ "$(jq -er .status <<<"$run")" = completed ]; then
+              break
+            fi
+            if [ "$(date -u +%s)" -ge "$deadline" ]; then
+              echo "::error::The $GATE_WORKFLOW gate did not complete for $SHA within the deadline"
+              exit 1
+            fi
+            sleep 20
+          done
+
+          test "$(jq -er .head_sha <<<"$run")" = "$SHA"
+          conclusion=$(jq -er .conclusion <<<"$run")
+          if [ "$conclusion" != success ]; then
+            echo "::error::The $GATE_WORKFLOW gate concluded $conclusion for $SHA"
+            exit 1
+          fi
+
+          run_id=$(jq -er .id <<<"$run")
+          job=$(gh api --paginate "repos/$REPOSITORY/actions/runs/$run_id/jobs" \
+            --jq ".jobs[] | select(.name == \"$GATE_JOB\") | .conclusion")
+          if [ "$job" != success ]; then
+            echo "::error::The $GATE_JOB job of run $run_id concluded ${job:-nothing} for $SHA"
+            exit 1
+          fi
+
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
   build:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -135,3 +185,40 @@ jobs:
           outputs: type=cacheonly
           cache-from: type=registry,ref=ghcr.io/davidvornholt/kontor:buildcache
           cache-to: type=registry,ref=ghcr.io/davidvornholt/kontor:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
+
+  # The host releases only an image whose revision label is the commit in the
+  # job's OIDC token, and it ignores a release from an older run than the one
+  # it serves. Releases and Roll back share one FIFO queue per unit.
+  release:
+    needs:
+      - gate
+      - build
+    if: >-
+      github.repository == 'davidvornholt/kontor' &&
+      github.ref == 'refs/heads/main' &&
+      needs.gate.outputs.gated-sha == github.sha
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+    concurrency:
+      group: app-release-kontor
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - name: Checkout the commit being released
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Release the gated image to production
+        uses: ./.github/actions/app-release
+        with:
+          unit: kontor
+          host: prod-1.vornholt.online
+          known-host: prod-1.vornholt.online ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFkom7Y24gnBa9X+gUDBZvlCnXiuKTo87ROOtlMpgNH5
+          images: kontor@${{ needs.build.outputs.digest }}
+          age-key: ${{ secrets.SOPS_AGE_KEY }}
