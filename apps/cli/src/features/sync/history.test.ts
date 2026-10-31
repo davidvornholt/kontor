@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
+import { currentApprovalStatus } from '../../shared/approval-state';
 import { addDays } from '../../shared/dates';
 import { simulatedAccounts } from '../../testing/bank-simulator/fixtures';
 import { type Harness, startHarness } from '../../testing/harness';
@@ -8,9 +9,10 @@ import { testLogin } from '../../testing/login-options';
 import { runLogin } from './login';
 import { runSync } from './sync';
 
-// Statements that arrive in pages (the bank's 3040 "more to come"), and a
-// login that reaches past the 90 days the bank serves without a fresh
-// approval. Two bookings per page make every fetch span several pages.
+// Statements that arrive in pages (the bank's 3040 "more to come"),
+// including pages the bank refuses or never finishes, and a login that
+// reaches past the 90 days the bank serves without a fresh approval. Two
+// bookings per page make every fetch span several pages.
 
 const timeoutMs = 60_000;
 
@@ -140,6 +142,51 @@ describe('a day with more bookings than a page holds', () => {
       expect(report.transactionsAdded).toBe(2);
       const dates = await bookingDates();
       expect(dates.filter((date) => date === crowdedDay)).toHaveLength(2);
+    },
+    timeoutMs,
+  );
+});
+
+describe('a continuation the bank does not finish', () => {
+  it(
+    'fails a sync when the bank sends the same continuation mark again',
+    async () => {
+      harness.bank.controls.answerContinuations('same-mark');
+      const before = harness.bank.log.length;
+      const report = await harness.run(runSync());
+      harness.bank.controls.answerContinuations('next-page');
+      expect(report.outcome).toBe('error');
+      const sent = harness.bank.log.slice(before);
+      const statementRequests = sent.filter((entry) =>
+        entry.segments.includes('HKCAZ'),
+      );
+      // The order and one continuation, and nothing after that.
+      expect(statementRequests).toHaveLength(2);
+      expect(sent.at(-1)).toBe(statementRequests[1]);
+    },
+    timeoutMs,
+  );
+
+  it(
+    'stops syncing when the bank refuses a continuation, sending nothing after it',
+    async () => {
+      harness.bank.controls.answerContinuations('refusal');
+      const before = harness.bank.log.length;
+      const report = await harness.run(runSync());
+      harness.bank.controls.answerContinuations('next-page');
+      expect(report.outcome).toBe('bank_rejected');
+      const sent = harness.bank.log.slice(before);
+      const refusal = sent.findIndex((entry) =>
+        entry.answers.some((code) => code >= 9000),
+      );
+      expect(refusal).toBe(sent.length - 1);
+      expect(sent[refusal]?.segments).toContain('HKCAZ');
+      expect(
+        await harness.run(currentApprovalStatus(), 'kontor_reader'),
+      ).toMatchObject({ approvalNeeded: true, reason: 'bank-rejected' });
+      const next = await harness.run(runSync());
+      expect(next.outcome).toBe('skipped');
+      expect(harness.bank.log.length).toBe(before + sent.length);
     },
     timeoutMs,
   );

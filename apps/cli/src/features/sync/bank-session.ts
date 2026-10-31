@@ -23,6 +23,8 @@ import {
 // responses to console.error when one does not decode. Kontor turns the
 // first into an error and keeps the second out of its logs. lib-fints's
 // debug mode, which logs requests including the PIN, is never enabled.
+// patches/lib-fints@1.5.3.patch bounds the 3040 continuation lib-fints
+// follows and turns a refused portion into a refused request.
 
 export const productVersion = '0.1';
 

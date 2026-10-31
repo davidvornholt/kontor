@@ -18,10 +18,16 @@ import {
 // `pageSize` bookings; every page but the last carries a 3040 answer with a
 // continuation mark, as a Sparkasse does for long date ranges.
 
+// How the bank answers a statement order that carries a continuation mark:
+// with the next page, with a refusal, or with the same mark again, as a bank
+// stuck on one page would.
+export type ContinuationAnswer = 'next-page' | 'refusal' | 'same-mark';
+
 export type OrderContext = {
   readonly bankCode: string;
   readonly today: string;
   readonly pageSize: number;
+  readonly continuations: ContinuationAnswer;
   readonly accounts: ReadonlyArray<SimulatedAccount>;
 };
 
@@ -147,7 +153,7 @@ export const statementOrder = (
   const from = isoDate(request.from) ?? addDays(context.today, -365);
   const to = isoDate(request.to) ?? context.today;
   const page = pageOf(request.continuationMark);
-  if (page < 0) {
+  if (page < 0 || (page > 0 && context.continuations === 'refusal')) {
     return rejected('Aufsetzpunkt ungültig.');
   }
   const transactions = inRange(account.transactions, from, to);
@@ -162,13 +168,14 @@ export const statementOrder = (
     page * context.pageSize,
     (page + 1) * context.pageSize,
   );
-  const more = page + 1 < pages;
+  const stuck = page > 0 && context.continuations === 'same-mark';
+  const more = stuck || page + 1 < pages;
   const answers: Array<Answer> = more
     ? [
         {
           code: 3040,
           text: 'Es liegen weitere Informationen vor.',
-          params: [`SIM-PAGE-${page + 1}`],
+          params: [`SIM-PAGE-${stuck ? page : page + 1}`],
         },
       ]
     : [done];

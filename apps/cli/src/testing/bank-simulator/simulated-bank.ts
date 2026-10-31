@@ -14,6 +14,7 @@ import {
   textFor,
 } from './bank-state';
 import { handleOrders, initDialog, scaRequired } from './dialogs';
+import type { ContinuationAnswer } from './orders';
 import type { SimulatedAccount } from './statements';
 import {
   decodeRequest,
@@ -175,6 +176,9 @@ const controlsFor = (state: BankState) => ({
   },
   setPageSize: (pageSize: number) => {
     state.pageSize = pageSize;
+  },
+  answerContinuations: (answer: ContinuationAnswer) => {
+    state.continuations = answer;
   },
 });
 

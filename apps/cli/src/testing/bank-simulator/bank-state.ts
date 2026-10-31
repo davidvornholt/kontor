@@ -1,6 +1,6 @@
 import { bankToday } from '../../shared/dates';
 import type { DecoupledTiming } from './bank-parameters';
-import type { OrderContext } from './orders';
+import type { ContinuationAnswer, OrderContext } from './orders';
 import type { SimulatedAccount } from './statements';
 import type { Answer, RequestSegment, ResponseSegment } from './wire';
 
@@ -48,6 +48,7 @@ export type BankState = {
   pin: string;
   accounts: ReadonlyArray<SimulatedAccount>;
   pageSize: number;
+  continuations: ContinuationAnswer;
   approvalGrantedAt: Date | undefined;
   wrongPinsInARow: number;
   locked: boolean;
@@ -72,6 +73,7 @@ export const createBankState = (options: SimulatedBankOptions): BankState => ({
   pin: options.pin,
   accounts: [...options.accounts],
   pageSize: options.pageSize ?? 50,
+  continuations: 'next-page',
   approvalGrantedAt: undefined,
   wrongPinsInARow: 0,
   locked: false,
@@ -96,6 +98,7 @@ export const orderContext = (state: BankState): OrderContext => ({
   bankCode: state.options.bankCode,
   today: bankDay(state),
   pageSize: state.pageSize,
+  continuations: state.continuations,
   accounts: state.accounts,
 });
 

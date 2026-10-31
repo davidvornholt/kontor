@@ -27,5 +27,8 @@
   "packageManager": "bun@1.4.3",
   "devDatabase": {
     "postgresVersion": "18"
+  },
+  "patchedDependencies": {
+    "lib-fints@1.5.3": "patches/lib-fints@1.5.3.patch"
   }
 }
