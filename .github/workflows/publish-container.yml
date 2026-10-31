@@ -117,7 +117,6 @@ jobs:
           DATABASE_URL: postgresql://app:app@127.0.0.1:5432/app
         run: bash apps/cli/scripts/container-smoke.sh "$IMAGE"
 
-      # Pushes the image the smoke test ran, not a rebuild of it.
       - name: Publish the tested image
         id: publish
         run: |
