@@ -10,5 +10,70 @@
     // files, so only force-ignore (`!!`) guarantees they are never discovered
     // as nested roots.
     "includes": ["**", "!!.claude/worktrees"]
-  }
+  },
+  "javascript": {
+    "globals": ["Bun"]
+  },
+  "overrides": [
+    {
+      // The simulated bank is test support: FinTS return codes, segment
+      // versions and fixture amounts are protocol data, read against the
+      // specification rather than named one by one.
+      "includes": ["apps/cli/src/testing/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noMagicNumbers": "off"
+          }
+        }
+      }
+    },
+    {
+      // CLI entrypoint and commands: set the exit code, write stdout and
+      // stderr, and wait for signals through node:process. App code otherwise
+      // must not import Node built-ins.
+      "includes": ["apps/cli/src/app/cli.ts", "apps/cli/src/app/commands.ts"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noNodejsModules": "off"
+          }
+        }
+      }
+    },
+    {
+      // Settings: the one place the CLI reads its environment.
+      "includes": ["apps/cli/src/shared/settings.ts"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noNodejsModules": "off"
+          },
+          "style": {
+            "noProcessEnv": "off"
+          }
+        }
+      }
+    },
+    {
+      // Database tooling: the migration command, drizzle-kit's config and the
+      // test database helpers read DATABASE_URL and work with file paths.
+      "includes": [
+        "packages/db/drizzle.config.ts",
+        "packages/db/src/migrate-cli.ts",
+        "packages/db/src/testing.ts",
+        "packages/db/src/migration-drift.test.ts"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noNodejsModules": "off"
+          },
+          "style": {
+            "noProcessEnv": "off"
+          }
+        }
+      }
+    }
+  ]
 }

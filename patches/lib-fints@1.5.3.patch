@@ -1,0 +1,51 @@
+diff --git a/dist/dialog.js b/dist/dialog.js
+index 0022e5d3a5007fb6f960912a71d000df8d366934..d0f41b30975c03ff7a77b5b3576900a517c2ab39 100644
+--- a/dist/dialog.js
++++ b/dist/dialog.js
+@@ -6,6 +6,8 @@ import { InitDialogInteraction } from './interactions/initDialogInteraction.js';
+ import { CustomerMessage, CustomerOrderMessage } from './message.js';
+ import { PARTED } from './partedSegment.js';
+ import { decode } from './segment.js';
++import { HIRMG } from './segments/HIRMG.js';
++import { HIRMS } from './segments/HIRMS.js';
+ import { HKEND } from './segments/HKEND.js';
+ import { HKTAN } from './segments/HKTAN.js';
+ import { HNHBK } from './segments/HNHBK.js';
+@@ -206,6 +208,10 @@ export class Dialog {
+         // the last one we happen to receive.
+         const callersMessage = responseMessage;
+         const rawPortions = partedSegments.map((segment) => segment.rawData);
++        // 100 portions carry 5,000 bookings even at 50 per portion, about ten years of a
++        // private current account, which covers a long `kontor login --history-from`.
++        const maxContinuations = 100;
++        let continuations = 0;
+         while (responseMessage.hasReturnCode(3040)) {
+             const answers = responseMessage.getBankAnswers();
+             const segmentWithContinuation = message.segments.find((s) => s.header.segId === interaction.segId);
+@@ -216,6 +222,13 @@ export class Dialog {
+             if (!answer || !answer.params || answer.params.length === 0) {
+                 throw new Error('Expected bank answer to contain continuation mark parameters (code 3040)');
+             }
++            if (answer.params[0] === segmentWithContinuation.continuationMark) {
++                throw new Error('Bank sent the same continuation mark again instead of the next portion');
++            }
++            if (continuations === maxContinuations) {
++                throw new Error(`Bank still had more to send after ${maxContinuations} continuation requests`);
++            }
++            continuations++;
+             segmentWithContinuation.continuationMark = answer.params[0];
+             const hnhbkSegment = message.findSegment(HNHBK.Id);
+             if (!hnhbkSegment) {
+@@ -223,6 +236,12 @@ export class Dialog {
+             }
+             hnhbkSegment.msgNr = ++this.lastMessageNumber;
+             const nextResponseMessage = await this.httpClient.sendMessage(message);
++            if (nextResponseMessage.getBankAnswers().some((a) => a.code >= 9000)) {
++                // A refused portion refuses the whole response. Its answers go in front because
++                // lib-fints reads the message-level answers from the first HIRMG only.
++                callersMessage.segments.unshift(...nextResponseMessage.segments.filter((segment) => segment.header.segId === HIRMG.Id || segment.header.segId === HIRMS.Id));
++                break;
++            }
+             rawPortions.push(...nextResponseMessage
+                 .findAllSegments(PARTED.Id)
+                 .map((segment) => segment.rawData));
