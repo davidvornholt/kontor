@@ -1,4 +1,3 @@
-import { rm } from 'node:fs/promises';
 import { pgClientLayer } from '@kontor/db/connections';
 import {
   type ArchiveRole,
@@ -126,7 +125,7 @@ export const startHarness = async (
     },
     close: async () => {
       bank.stop();
-      await rm(directory, { recursive: true, force: true });
+      await Bun.$`rm -rf ${directory}`;
       await database.drop();
     },
   };
