@@ -12,7 +12,7 @@ Kontor uses [lib-fints](https://github.com/robocode13/lib-fints) 1.5.3, pinned e
 
 Known gaps, which Kontor handles in `apps/cli/src/features/sync/bank-session.ts` and `fetch.ts`:
 
-- lib-fints doesn't follow a 3040 continuation in the response to an approved order, so Kontor requests again from the last day it received. A login that fetches deep history can therefore ask for more than one approval.
+- lib-fints doesn't follow a 3040 continuation in the response to an approved order, so Kontor requests again from the last day it received. A login that fetches deep history can therefore ask for more than one approval, and a day with more bookings than the bank sends at once ends the login with an error that names the account and the day.
 - lib-fints reports a statement it can't parse only through `console.warn`, and dumps undecodable responses to `console.error`. Kontor captures the console during bank calls, turns the first into an error and keeps the second out of its logs.
 - Its debug mode logs requests including the PIN. Kontor never enables it.
 
@@ -23,7 +23,7 @@ Only two commands contact the bank:
 - `kontor sync` runs from a timer. It archives balances and the bookings of the last 85 days, and only while the last pushTAN approval is valid and nothing since has blocked syncing. Otherwise it records a skipped run without contacting the bank.
 - `kontor login` runs at a terminal, by David. It opens a dialog David approves in S-pushTAN, which lets syncs run unattended for about 90 days. `--history-from YYYY-MM-DD` also fetches older bookings.
 
-Kontor works out the approval's state from the archive alone, so `kontor status` never contacts the bank. Syncing stops when the bank asks for a TAN mid-sync, when it refuses anything (a 9xxx answer, such as a wrong PIN), or when the approval's assumed validity runs out. After a refusal, `kontor login` refuses to try again without `--retry-after-rejection`: a few wrong PINs in a row lock David's online banking.
+Kontor works out the approval's state from the archive alone, so `kontor status` never contacts the bank. Syncing stops when the bank asks for a TAN mid-sync, when it refuses anything (a 9xxx answer, such as a wrong PIN), when an approval the bank asks for during a login is declined or left unanswered, or when the approval's assumed validity runs out. After a refusal, `kontor login` refuses to try again without `--retry-after-rejection`: a few wrong PINs in a row lock David's online banking.
 
 `kontor status --json` answers Contract 6: `lastSyncAt`, `approvalExpiresAt`, `daysLeft` and `approvalNeeded`, plus `reason` and `lastSyncOutcome`. `lastSyncAt` counts a login's fetch as a sync.
 
