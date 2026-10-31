@@ -1,0 +1,10 @@
+# actionlint v1.7.12 does not yet recognize GitHub's documented FIFO queue
+# key. Keep the exception to workflows that serialize production releases,
+# and remove it once the pinned parser supports the key.
+paths:
+  .github/workflows/publish-container.yml:
+    ignore:
+      - '^unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"$'
+  .github/workflows/roll-back.yml:
+    ignore:
+      - '^unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"$'
