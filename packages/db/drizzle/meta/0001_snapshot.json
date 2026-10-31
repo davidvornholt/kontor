@@ -307,16 +307,10 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "balance_observation_value_key": {
-          "name": "balance_observation_value_key",
-          "columns": [
-            "account_id",
-            "balance_date",
-            "booked_cents",
-            "available_cents",
-            "credit_limit_cents"
-          ],
-          "nullsNotDistinct": true
+        "balance_observation_run_key": {
+          "name": "balance_observation_run_key",
+          "columns": ["account_id", "sync_run_id"],
+          "nullsNotDistinct": false
         }
       },
       "policies": {},

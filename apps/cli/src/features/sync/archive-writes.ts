@@ -129,21 +129,48 @@ const writeAccount = Effect.fn('writeAccount')(function* (
   if (accountId === undefined) {
     return yield* Effect.die(new Error('account row vanished'));
   }
+  // A balance equal to the account's latest observation adds nothing, so an
+  // unchanged balance is recorded once, at the sync that first saw it, and
+  // one that returns to an earlier value is recorded again.
   const balances =
     data.balance === undefined
       ? []
       : yield* sql`
-          insert into balance_observation ${sql.insert({
-            accountId,
-            syncRunId: runId,
-            observedAt: run.finishedAt,
-            balanceDate: data.balance.balanceDate,
-            bookedCents: cents(data.balance.bookedCents),
-            availableCents: cents(data.balance.availableCents),
-            creditLimitCents: cents(data.balance.creditLimitCents),
-            currency: data.balance.currency,
-          })}
-          on conflict on constraint balance_observation_value_key do nothing
+          insert into balance_observation (
+            account_id, sync_run_id, observed_at, balance_date, booked_cents,
+            available_cents, credit_limit_cents, currency
+          )
+          select * from (values (
+            ${accountId}::integer,
+            ${runId}::uuid,
+            ${run.finishedAt}::timestamptz,
+            ${data.balance.balanceDate}::date,
+            ${cents(data.balance.bookedCents)}::bigint,
+            ${cents(data.balance.availableCents)}::bigint,
+            ${cents(data.balance.creditLimitCents)}::bigint,
+            ${data.balance.currency}::text
+          )) as candidate (
+            account_id, sync_run_id, observed_at, balance_date, booked_cents,
+            available_cents, credit_limit_cents, currency
+          )
+          where not exists (
+            select from (
+              select balance_date, booked_cents, available_cents,
+                credit_limit_cents, currency
+              from balance_observation
+              where account_id = candidate.account_id
+              order by observed_at desc, id desc
+              limit 1
+            ) as latest
+            where (
+              latest.balance_date, latest.booked_cents, latest.available_cents,
+              latest.credit_limit_cents, latest.currency
+            ) is not distinct from (
+              candidate.balance_date, candidate.booked_cents,
+              candidate.available_cents, candidate.credit_limit_cents,
+              candidate.currency
+            )
+          )
           returning id
         `;
   const rows = data.transactions.map((record) => ({

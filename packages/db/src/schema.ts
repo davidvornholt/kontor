@@ -120,16 +120,10 @@ export const balanceObservation = pgTable(
     currency: text('currency').notNull(),
   },
   (table) => [
-    // An unchanged balance is recorded once, at the sync that first saw it.
-    unique('balance_observation_value_key')
-      .on(
-        table.accountId,
-        table.balanceDate,
-        table.bookedCents,
-        table.availableCents,
-        table.creditLimitCents,
-      )
-      .nullsNotDistinct(),
+    // One observation per account and run. A sync adds one only when the
+    // balance differs from the account's latest observation; see
+    // archive-writes.ts in the CLI.
+    unique('balance_observation_run_key').on(table.accountId, table.syncRunId),
     index('balance_observation_account_idx').on(
       table.accountId,
       table.observedAt,

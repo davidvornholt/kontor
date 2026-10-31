@@ -35,7 +35,7 @@ CREATE TABLE "balance_observation" (
 	"available_cents" bigint,
 	"credit_limit_cents" bigint,
 	"currency" text NOT NULL,
-	CONSTRAINT "balance_observation_value_key" UNIQUE NULLS NOT DISTINCT("account_id","balance_date","booked_cents","available_cents","credit_limit_cents")
+	CONSTRAINT "balance_observation_run_key" UNIQUE("account_id","sync_run_id")
 );
 --> statement-breakpoint
 CREATE TABLE "bank_connection" (

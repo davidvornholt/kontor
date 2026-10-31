@@ -3,6 +3,7 @@ import { asRole } from '@kontor/db/testing';
 import { Effect, Result } from 'effect';
 import { runLogin } from '../features/sync/login';
 import { runSync } from '../features/sync/sync';
+import { simulatedAccounts } from '../testing/bank-simulator/fixtures';
 import { type Harness, startHarness } from '../testing/harness';
 import { testLogin } from '../testing/login-options';
 import { runDoor } from './commands';
@@ -193,6 +194,41 @@ describe('what the agent door reads', () => {
       { group: 'DE68370501980009876543', count: 2, net: '200.00' },
     ]);
   });
+});
+
+describe('balances that change between syncs', () => {
+  it(
+    'shows a balance again when it returns to an earlier value',
+    async () => {
+      const iban = 'DE02370501980001234567';
+      const syncWithBalance = async (bookedCents: number) => {
+        harness.bank.controls.setAccounts(
+          simulatedAccounts(harness.today()).map((account) =>
+            account.iban === iban ? { ...account, bookedCents } : account,
+          ),
+        );
+        return (await harness.run(runSync())).balancesAdded;
+      };
+      // The login saw 1234.56. All syncs fall on one balance date.
+      const changed = await syncWithBalance(123_556);
+      const unchanged = await syncWithBalance(123_556);
+      const returned = await syncWithBalance(123_456);
+      expect([changed, unchanged, returned]).toEqual([1, 0, 1]);
+      const booked = async (line: string) =>
+        (
+          await door<{
+            readonly balances: ReadonlyArray<{ readonly booked: string }>;
+          }>(line)
+        ).balances.map((balance) => balance.booked);
+      expect(await booked(`balances --history --account ${iban}`)).toEqual([
+        '1234.56',
+        '1235.56',
+        '1234.56',
+      ]);
+      expect(await booked(`balances --account ${iban}`)).toEqual(['1234.56']);
+    },
+    timeoutMs,
+  );
 });
 
 describe('what the agent door refuses', () => {
