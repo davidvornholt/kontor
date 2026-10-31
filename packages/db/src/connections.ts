@@ -46,7 +46,7 @@ export const createPool = (connectionString: string): pg.Pool => {
  * and closing the scope it was built in closes the pool. Column names are
  * snake_case in the database and camelCase in TypeScript; the client
  * translates identifiers it writes and result rows it reads, but leaves JSON
- * values alone, because those are stored exactly as lib-fints shaped them.
+ * values alone, because their keys are the ones lib-fints uses.
  */
 export const pgClientLayer = (
   connectionString: string,

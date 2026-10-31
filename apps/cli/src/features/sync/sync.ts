@@ -21,9 +21,11 @@ import {
 // `kontor sync`, run by the timer on prod-1: reads balances and recent
 // statements without anyone at hand to approve anything. It contacts the
 // bank only while the last approval is still valid and nothing since has
-// blocked syncing, so it never triggers a push David does not expect and
-// never repeats a login the bank refused (three wrong PINs lock online
-// banking).
+// blocked syncing, so it never repeats a login the bank refused (three wrong
+// PINs lock online banking). FinTS leaves it to the bank when to ask for a
+// new approval, so a dialog the sync opens can still make the bank send a
+// pushTAN request before Kontor's 90-day count expects one. Kontor then
+// records the request and stops syncing until the next login.
 
 const reasonText: Record<string, string> = {
   'never-approved': 'nobody has run kontor login yet',

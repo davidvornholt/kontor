@@ -10,9 +10,7 @@ const postgresDateOid = 1082;
  * This guard only covers raw `pool.query` reads. Drizzle never relies on it,
  * because its node-postgres session attaches a per-query `types.getTypeParser`
  * that already returns DATE, TIMESTAMP, and TIMESTAMPTZ as text, and a
- * per-query parser wins over the global one. The web app's migration backfills
- * and journal import read `entry_date` through raw queries and decode it as
- * text, so they depend on this parser.
+ * per-query parser wins over the global one.
  */
 export const preservePostgresDates = (): void => {
   pg.types.setTypeParser(postgresDateOid, (value) => value);

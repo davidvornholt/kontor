@@ -42,8 +42,7 @@ const emit = (outcome: Outcome): Effect.Effect<void> =>
   });
 
 // Providing the layer inside the handled effect means settings that fail to
-// load are reported like any other command error. A defect is reported by
-// kind only: its text could carry a bank response.
+// load are reported like any other command error.
 const execute = (command: CommandEffect): Effect.Effect<void> =>
   command.pipe(
     Effect.provide(appLayer),
