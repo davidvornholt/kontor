@@ -1,0 +1,14 @@
+.git
+.github
+.claude
+.agents
+.turbo
+**/.turbo
+**/node_modules
+**/.env.local
+node_modules
+secrets
+config
+**/*.test.ts
+apps/cli/src/testing
+apps/cli/skills
