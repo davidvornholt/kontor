@@ -1,7 +1,10 @@
 import { Array as Arr, Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
-import type { BankingInformation } from 'lib-fints';
-import type { BankAnswer, StoredConnection } from './bank-session';
+import type {
+  BankAnswer,
+  StoredBankingInformation,
+  StoredConnection,
+} from './bank-session';
 import type {
   AccountRecord,
   BalanceRecord,
@@ -58,7 +61,7 @@ export type WriteSummary = {
 };
 
 type ConnectionRow = {
-  readonly bankingInformation: BankingInformation;
+  readonly bankingInformation: StoredBankingInformation;
   readonly tanMethodId: number | null;
   readonly tanMediaName: string | null;
 };

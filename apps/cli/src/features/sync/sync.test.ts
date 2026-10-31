@@ -2,6 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { currentApprovalStatus } from '../../shared/approval-state';
+import {
+  simulatedLogin,
+  simulatedPin,
+} from '../../testing/bank-simulator/fixtures';
 import { type Harness, startHarness } from '../../testing/harness';
 import { testLogin } from '../../testing/login-options';
 import { runLogin } from './login';
@@ -88,6 +92,21 @@ describe('the first login and everyday syncs', () => {
     },
     timeoutMs,
   );
+
+  it('keeps the login name and PIN out of the stored bank connection', async () => {
+    const [row] = await harness.run(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient;
+        return yield* sql<{ readonly stored: string }>`
+          select banking_information::text as stored from bank_connection`;
+      }),
+      'owner',
+    );
+    const stored = row?.stored ?? '';
+    expect(stored).toContain('DE02370501980001234567');
+    expect(stored).not.toContain(simulatedLogin);
+    expect(stored).not.toContain(simulatedPin);
+  });
 
   it(
     'keeps one row per booking across overlapping fetches',

@@ -7,6 +7,7 @@ import {
   FinTSClient,
   FinTSConfig,
   type Statement,
+  type UPD,
 } from 'lib-fints';
 import { toFintsDate } from '../../shared/dates';
 import type { BankCredentials } from './credentials';
@@ -143,11 +144,56 @@ const replyOf = <A>(response: ClientResponse, value: () => A): Reply<A> => {
   return { _tag: 'Done', value: value(), answers };
 };
 
+// The bank's parameters as Kontor stores them. lib-fints copies the customer
+// ID from the user parameters into every account, and at a Sparkasse that is
+// the login name, which belongs in the secrets only. So the stored accounts
+// leave it out, and a session fills it in from the credentials. The bank's
+// free-form messages are not kept either. lib-fints sends neither field to
+// the bank.
+export type StoredBankingInformation = Omit<BankingInformation, 'upd'> & {
+  readonly upd?: Omit<UPD, 'bankAccounts'> & {
+    readonly bankAccounts: ReadonlyArray<Omit<BankAccount, 'customerId'>>;
+  };
+};
+
 export type StoredConnection = {
-  readonly bankingInformation: BankingInformation;
+  readonly bankingInformation: StoredBankingInformation;
   readonly tanMethodId: number | undefined;
   readonly tanMediaName: string | undefined;
 };
+
+const storable = (
+  information: BankingInformation,
+): StoredBankingInformation => ({
+  ...information,
+  bankMessages: [],
+  upd:
+    information.upd === undefined
+      ? undefined
+      : {
+          ...information.upd,
+          bankAccounts: information.upd.bankAccounts.map(
+            ({ customerId: _login, ...account }) => account,
+          ),
+        },
+});
+
+const withLogin = (
+  stored: StoredBankingInformation,
+  login: string,
+): BankingInformation => ({
+  ...stored,
+  upd:
+    stored.upd === undefined
+      ? undefined
+      : {
+          ...stored.upd,
+          bankAccounts: stored.upd.bankAccounts.map((account) => ({
+            ...account,
+            customerId: login,
+          })),
+        },
+});
 
 const newConfig = (
   credentials: BankCredentials,
@@ -173,7 +219,7 @@ const newConfig = (
       : FinTSConfig.fromBankingInformation(
           credentials.productId,
           productVersion,
-          reusable.bankingInformation,
+          withLogin(reusable.bankingInformation, credentials.login),
           credentials.login,
           pin,
           reusable.tanMethodId,
@@ -231,8 +277,8 @@ const statementsFrom = (
 export type BankSession = ReturnType<typeof makeSession>;
 
 const makeSession = (client: FinTSClient) => ({
-  bankingInformation: (): BankingInformation =>
-    client.config.bankingInformation,
+  bankingInformation: (): StoredBankingInformation =>
+    storable(client.config.bankingInformation),
   selectedTanMethod: (): TanMethod | undefined =>
     client.config.selectedTanMethod,
   tanMediaName: (): string | undefined => client.config.tanMediaName,
