@@ -55,6 +55,7 @@ export type BankState = {
   approveAfterPolls: number;
   rejectApprovals: boolean;
   statementsNeedApproval: boolean;
+  failStatusRequests: boolean;
   readonly dialogs: Map<string, Dialog>;
   readonly pending: Map<string, PendingApproval>;
   counter: number;
@@ -80,6 +81,7 @@ export const createBankState = (options: SimulatedBankOptions): BankState => ({
   approveAfterPolls: 1,
   rejectApprovals: false,
   statementsNeedApproval: false,
+  failStatusRequests: false,
   dialogs: new Map(),
   pending: new Map(),
   counter: 0,

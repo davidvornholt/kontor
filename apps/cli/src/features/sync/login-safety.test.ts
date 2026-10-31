@@ -177,4 +177,31 @@ describe('an approval the login asks for while it reads the accounts', () => {
     },
     timeoutMs,
   );
+
+  it(
+    'stops syncing when Kontor cannot check it',
+    async () => {
+      const retry = testLogin({ retryAfterRejection: true });
+      expect((await harness.run(runLogin(retry.options))).outcome).toBe('ok');
+      expect((await status()).approvalNeeded).toBe(false);
+      harness.bank.controls.requireApprovalForStatements(true);
+      harness.bank.controls.failStatusRequests(true);
+      const { options, said } = testLogin();
+      const report = await harness.run(runLogin(options));
+      harness.bank.controls.failStatusRequests(false);
+      harness.bank.controls.requireApprovalForStatements(false);
+      expect(report.outcome).toBe('approval_required');
+      expect(said.join('\n')).toContain('Checking the approval failed');
+      expect(await status()).toMatchObject({
+        approvalNeeded: true,
+        reason: 'bank-asked',
+      });
+      const before = harness.bank.log.length;
+      const sync = await harness.run(runSync());
+      expect(sync.outcome).toBe('skipped');
+      expect(harness.bank.log.length).toBe(before);
+      expect(report.message).toContain('Run kontor login');
+    },
+    timeoutMs,
+  );
 });

@@ -70,7 +70,7 @@ const pushName = /push/iu;
 
 // Polls the bank at the pace its parameters ask for until David approves,
 // declines, or the time runs out.
-const waitForApproval = (
+const pollForApproval = (
   session: BankSession,
   options: LoginOptions,
 ): Approver =>
@@ -118,6 +118,19 @@ const waitForApproval = (
     yield* options.say('No approval arrived in time.');
     return current;
   });
+
+// When a status request fails, Kontor cannot tell whether David approved, so
+// the approval counts as not given and blocks syncs until the next login.
+const waitForApproval =
+  (session: BankSession, options: LoginOptions): Approver =>
+  (reply, poll) =>
+    pollForApproval(session, options)(reply, poll).pipe(
+      Effect.catchTag('BankCallError', (error) =>
+        options
+          .say(`Checking the approval failed: ${error.message}`)
+          .pipe(Effect.as(reply)),
+      ),
+    );
 
 // The decoupled method the bank offers this user; S-pushTAN at a Sparkasse.
 const pushTanMethod = (
@@ -206,12 +219,12 @@ const authenticate = (
       progress.events.push({
         kind: 'sca_requested',
         at,
-        detail: 'kontor login: no approval arrived in time',
+        detail: 'kontor login: the approval was not confirmed',
       });
       return {
         outcome: 'approval_required' as const,
         message:
-          'The bank asked for a pushTAN approval and none arrived in time. Run kontor login again.',
+          'The bank asked for a pushTAN approval and Kontor could not confirm it. Run kontor login again.',
       };
     }
     progress.events.push(

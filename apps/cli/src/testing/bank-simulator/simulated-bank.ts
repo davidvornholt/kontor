@@ -111,8 +111,19 @@ const messageCodeFor = (codes: ReadonlyArray<number>): number => {
   return worst >= 3000 ? 3060 : 10;
 };
 
-const respond = (state: BankState, body: string): string => {
-  const request = decodeRequest(body);
+const tanProcessOf = (
+  request: ReadonlyArray<RequestSegment>,
+): string | undefined =>
+  (
+    findSegment(request, 'HKTAN') as
+      | { readonly tanProcess?: string }
+      | undefined
+  )?.tanProcess;
+
+const respond = (
+  state: BankState,
+  request: ReadonlyArray<RequestSegment>,
+): string => {
   const header = findSegment(request, 'HNHBK') as
     | { readonly msgNr?: number }
     | undefined;
@@ -129,11 +140,7 @@ const respond = (state: BankState, body: string): string => {
         ]),
         ...segments,
       ];
-  const tanProcess = (
-    findSegment(request, 'HKTAN') as
-      | { readonly tanProcess?: string }
-      | undefined
-  )?.tanProcess;
+  const tanProcess = tanProcessOf(request);
   state.log.push({
     dialogId,
     segments: request.map((value) => value.header.segId),
@@ -163,6 +170,11 @@ const controlsFor = (state: BankState) => ({
   requireApprovalForStatements: (required: boolean) => {
     state.statementsNeedApproval = required;
   },
+  // Answer status requests for an approval with HTTP 503, as an overloaded
+  // front end may; the bank never sees them, so they stay out of the log.
+  failStatusRequests: (fail: boolean) => {
+    state.failStatusRequests = fail;
+  },
   // Forget the last approval, as when the bank's own period runs out before
   // Kontor expects it to.
   expireApproval: () => {
@@ -187,10 +199,15 @@ export const startSimulatedBank = (options: SimulatedBankOptions) => {
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
-    fetch: async (request) =>
-      new Response(encodeBody(respond(state, await request.text())), {
+    fetch: async (request) => {
+      const message = decodeRequest(await request.text());
+      if (state.failStatusRequests && tanProcessOf(message) === 'S') {
+        return new Response('Service Unavailable', { status: 503 });
+      }
+      return new Response(encodeBody(respond(state, message)), {
         headers: { 'content-type': 'text/plain' },
-      }),
+      });
+    },
   });
   return {
     url: `http://127.0.0.1:${server.port}/`,
