@@ -61,8 +61,11 @@ const reasonFor = (
   nowMillis: number,
 ): ApprovalReason => {
   const cleared = millis(facts.lastClearedAt);
+  // Event times have millisecond precision, so a block can share its
+  // millisecond with the approval or confirmation the same login recorded
+  // just before it. It still counts.
   const block =
-    facts.lastBlock !== undefined && millis(facts.lastBlock.at) > cleared
+    facts.lastBlock !== undefined && millis(facts.lastBlock.at) >= cleared
       ? facts.lastBlock.kind
       : undefined;
   // A refusal counts even before the first approval: a wrong PIN at the

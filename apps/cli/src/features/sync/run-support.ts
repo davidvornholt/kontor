@@ -88,12 +88,11 @@ export const runReport = (options: {
   warnings: options.warnings,
 });
 
-// How a pass that stopped early ends the run, and whether it blocks further
-// unattended syncs until the next login.
+// How a pass that stopped early ends the run. A refusal or an approval
+// nobody gave blocks unattended syncs until the next login.
 export const stopOutcome = (
   stop: Stop,
   at: string,
-  blocking: boolean,
 ): {
   readonly outcome: SyncOutcome;
   readonly message: string;
@@ -107,12 +106,12 @@ export const stopOutcome = (
     return {
       outcome: 'approval_required',
       message: `The bank asked for a pushTAN approval (${detail}). Run kontor login.`,
-      events: blocking ? [{ kind: 'sca_requested', at, detail }] : [],
+      events: [{ kind: 'sca_requested', at, detail }],
     };
   }
   return {
     outcome: 'bank_rejected',
-    message: `The bank refused the request (${detail}).`,
-    events: blocking ? [{ kind: 'bank_rejected', at, detail }] : [],
+    message: `The bank refused the request (${detail}). If it names the PIN or login name, correct that secret first: three wrong PINs lock online banking. Then run kontor login --retry-after-rejection.`,
+    events: [{ kind: 'bank_rejected', at, detail }],
   };
 };

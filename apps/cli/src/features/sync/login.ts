@@ -298,13 +298,12 @@ export const runLogin = Effect.fn('runLogin')(function* (
         )
       : { accounts: [], answers: [], stop: undefined, warnings: [] };
   const finishedAt = yield* nowIso;
-  // A request the login could not complete does not block syncs: they ask
-  // only for what the bank serves without a new approval.
-  const ended: Ending =
-    authenticated ??
-    (pass.stop === undefined
-      ? { outcome: 'ok', message: null }
-      : stopOutcome(pass.stop, finishedAt, false));
+  // A refusal or an approval nobody gave while reading the accounts blocks
+  // syncs until the next login, as one during authentication does.
+  const stopped =
+    pass.stop === undefined ? undefined : stopOutcome(pass.stop, finishedAt);
+  const ended: Ending = authenticated ??
+    stopped ?? { outcome: 'ok', message: null };
   const method = session.selectedTanMethod();
   const summary = yield* writeRun({
     id,
@@ -315,7 +314,7 @@ export const runLogin = Effect.fn('runLogin')(function* (
     message: ended.message,
     answers: [...progress.answers, ...pass.answers],
     accounts: pass.accounts,
-    events: progress.events,
+    events: [...progress.events, ...(stopped?.events ?? [])],
     connection:
       method === undefined
         ? undefined

@@ -9,8 +9,8 @@ import { runSync } from './sync';
 
 // What protects David's online banking: three wrong PINs in a row lock it,
 // so after one refusal Kontor contacts the bank again only when David says
-// so. Approvals declined or left unanswered in the app end the login
-// without blocking anything else.
+// so. An approval declined or left unanswered in the app, at any point of a
+// login, stops syncing until the next login.
 
 const timeoutMs = 60_000;
 
@@ -150,6 +150,30 @@ describe('a wrong PIN', () => {
       expect(report.outcome).toBe('error');
       expect(report.message).toContain('placeholder');
       expect(harness.bank.log.length).toBe(before);
+    },
+    timeoutMs,
+  );
+});
+
+describe('an approval the login asks for while it reads the accounts', () => {
+  it(
+    'stops syncing when David declines it',
+    async () => {
+      harness.bank.controls.requireApprovalForStatements(true);
+      harness.bank.controls.rejectApprovals(true);
+      const report = await harness.run(runLogin(testLogin().options));
+      harness.bank.controls.rejectApprovals(false);
+      harness.bank.controls.requireApprovalForStatements(false);
+      expect(report.outcome).toBe('bank_rejected');
+      expect(await status()).toMatchObject({
+        approvalNeeded: true,
+        reason: 'bank-rejected',
+      });
+      const before = harness.bank.log.length;
+      const sync = await harness.run(runSync());
+      expect(sync.outcome).toBe('skipped');
+      expect(harness.bank.log.length).toBe(before);
+      expect(report.message).toContain('kontor login --retry-after-rejection');
     },
     timeoutMs,
   );

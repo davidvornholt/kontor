@@ -39,8 +39,9 @@ export const syncOutcome = pgEnum('sync_outcome', [
 
 // approved: David completed a pushTAN approval during `kontor login`.
 // confirmed: `kontor login` reached the bank without being asked for one.
-// sca_requested: a sync was asked for an approval. bank_rejected: the bank
-// refused a dialog. The last two stop automatic syncs until the next login.
+// sca_requested: the bank asked for an approval that nobody gave.
+// bank_rejected: the bank refused a dialog. The last two stop automatic
+// syncs until the next login.
 export const approvalEventKind = pgEnum('approval_event_kind', [
   'approved',
   'confirmed',

@@ -70,6 +70,12 @@ describe('approval status', () => {
     expect(approvalStatus(refused, approved + 5 * day, 90).reason).toBe(
       'bank-rejected',
     );
+    const sameMoment = facts({
+      lastBlock: { kind: 'bank_rejected', at: approvedAt },
+    });
+    expect(approvalStatus(sameMoment, approved + 5 * day, 90).reason).toBe(
+      'bank-rejected',
+    );
   });
 
   it('remembers a refusal from before the first approval', () => {

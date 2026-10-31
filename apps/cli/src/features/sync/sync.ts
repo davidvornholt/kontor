@@ -109,7 +109,7 @@ export const runSync = Effect.fn('runSync')(function* () {
   const ended =
     pass.stop === undefined
       ? { outcome: 'ok' as SyncOutcome, message: null, events: [] }
-      : stopOutcome(pass.stop, finishedAt, true);
+      : stopOutcome(pass.stop, finishedAt);
   const summary = yield* writeRun({
     id,
     kind: 'sync',
