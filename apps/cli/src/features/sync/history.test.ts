@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { addDays } from '../../shared/dates';
+import { simulatedAccounts } from '../../testing/bank-simulator/fixtures';
 import { type Harness, startHarness } from '../../testing/harness';
 import { testLogin } from '../../testing/login-options';
 import { runLogin } from './login';
@@ -102,6 +103,44 @@ describe('a login with older history', () => {
         .slice(before)
         .filter((entry) => entry.tanProcess === 'S');
       expect(polls).toEqual([]);
+    },
+    timeoutMs,
+  );
+});
+
+describe('a day with more bookings than a page holds', () => {
+  it(
+    'fails a login whose pages cannot get past the day, keeping what arrived',
+    async () => {
+      const crowdedDay = addDays(harness.today(), -170);
+      const crowd = [1, 2, 3, 4, 5].map((stand) => ({
+        bookingDate: crowdedDay,
+        valueDate: crowdedDay,
+        amountCents: -100 * stand,
+        counterpartyName: `Flohmarkt Stand ${stand}`,
+        remittance: 'Kartenzahlung girocard',
+        bookingText: 'FOLGELASTSCHRIFT',
+        bankReference: `SIMCROWD${stand}`,
+      }));
+      harness.bank.controls.setAccounts(
+        simulatedAccounts(harness.today()).map((account) =>
+          account.statementFormat === 'camt'
+            ? { ...account, transactions: [...account.transactions, ...crowd] }
+            : account,
+        ),
+      );
+      const { options } = testLogin({
+        historyFrom: addDays(harness.today(), -200),
+      });
+      const report = await harness.run(runLogin(options));
+      expect(report.outcome).toBe('error');
+      expect(report.message).toContain('DE02370501980001234567');
+      expect(report.message).toContain(crowdedDay);
+      // The first page, which the bank sends again for every request from
+      // that day, holds two of the five.
+      expect(report.transactionsAdded).toBe(2);
+      const dates = await bookingDates();
+      expect(dates.filter((date) => date === crowdedDay)).toHaveLength(2);
     },
     timeoutMs,
   );
