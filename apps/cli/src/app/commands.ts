@@ -4,6 +4,7 @@ import { migrateDatabase } from '@kontor/db/migrate';
 import { Duration, Effect, Result } from 'effect';
 import { doorArguments } from '../features/door/door';
 import { runLogin } from '../features/sync/login';
+import { exemptionDays, overlapDays } from '../features/sync/run-support';
 import { runSync } from '../features/sync/sync';
 import { defineCommand, flag, UsageError } from '../shared/command-line';
 import { type Program, resolve } from '../shared/command-program';
@@ -24,8 +25,7 @@ const syncCommand = defineCommand(
   {
     name: 'sync',
     summary: 'Archive balances and recent bookings (run by the timer)',
-    description:
-      'Archives balances and the bookings of the last 85 days. Contacts the bank only while the last pushTAN approval is valid and nothing since has blocked syncing; otherwise records a skipped run.',
+    description: `Archives balances and the bookings from ${overlapDays} days before each account’s latest archived booking, reaching back at most ${exemptionDays} days. Contacts the bank only while the last pushTAN approval is valid and nothing since has blocked syncing; otherwise records a skipped run.`,
     flags: {},
   },
   (): CommandEffect => runSync().pipe(Effect.map(reportOutcome)),

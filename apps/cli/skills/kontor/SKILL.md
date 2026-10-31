@@ -11,11 +11,8 @@ Kontor archives David's bank accounts. Agents reach it only through its read-onl
 ssh kontor 'transactions --text amazon --from 2026-10-01'
 ```
 
-Pass the command line as one single-quoted string, and put values with spaces in double quotes inside it: `ssh kontor 'totals --counterparty "PayPal Europe" --group-by month'`. The door does not run a shell, so pipes, `;` and `$(...)` are plain text to it. `ssh kontor help` lists the commands and `ssh kontor 'transactions --help'` the options. Output is JSON on stdout. Errors are JSON on stderr and exit 1, or 2 for invalid arguments.
+Pass the command line as one single-quoted string, and put values with spaces in double quotes inside it: `ssh kontor 'totals --counterparty "PayPal Europe" --group-by month'`. The door does not run a shell, so pipes, `;` and `$(...)` are plain text to it. Run `ssh kontor help` before your first query, and `ssh kontor '<command> --help'` for a command's options. Output is JSON on stdout. Errors are JSON on stderr and exit 1, or 2 for invalid arguments.
 
-- The door serves `status`, `accounts`, `balances`, `transactions` and `totals`. Only David can sync or log in to the bank.
-- Amounts are euro strings with a sign: negative is money out. For any sum, run `totals` with the same filters. Never add amounts up yourself.
-- `transactions` lists the newest 100 matches by default. When `more` is true, narrow the filters or raise `--limit` (at most 1000).
 - The archive is only as fresh as `status` says (`lastSyncAt`). When `approvalNeeded` is true, Kontor has stopped syncing; tell David to run `sudo kontor-login` on prod-1 and approve the push in S-pushTAN.
 - If `ssh kontor` cannot resolve the host or is refused, the door is not set up on this machine. Tell David instead of trying other hosts or keys.
 

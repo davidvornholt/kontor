@@ -1,6 +1,6 @@
 # Kontor
 
-Kontor keeps a read-only, append-only archive of David's bank accounts, fetched over FinTS, and answers agent queries about it.
+Kontor keeps a read-only, append-only archive of David's bank accounts, fetched over FinTS, and answers agent queries about it. `kontor help` lists its commands, and `kontor <command> --help` describes one.
 
 ## FinTS library
 
@@ -16,16 +16,13 @@ Known gaps, which Kontor handles in `apps/cli/src/features/sync/bank-session.ts`
 - lib-fints reports a statement it can't parse only through `console.warn`, and dumps undecodable responses to `console.error`. Kontor captures the console during bank calls, turns the first into an error and keeps the second out of its logs.
 - Its debug mode logs requests including the PIN. Kontor never enables it.
 
-## How Kontor talks to the bank
+## Approvals and blocked syncs
 
-Only two commands contact the bank:
+Syncing stops when the bank asks for a TAN mid-sync, when it refuses anything (a 9xxx answer, such as a wrong PIN), when an approval the bank asks for during a login is declined or left unanswered, or when the approval's assumed validity runs out. It stays stopped until David runs `kontor login` at a terminal and approves the push in S-pushTAN.
 
-- `kontor sync` runs from a timer. It archives balances and the bookings of the last 85 days, and only while the last pushTAN approval is valid and nothing since has blocked syncing. Otherwise it records a skipped run without contacting the bank.
-- `kontor login` runs at a terminal, by David. It opens a dialog David approves in S-pushTAN, which lets syncs run unattended for about 90 days. `--history-from YYYY-MM-DD` also fetches older bookings.
+Never retry a refused login blindly: three wrong PINs in a row lock David's online banking. If the refusal names the PIN or login name, correct that secret first. `kontor login` tries again after a refusal only with `--retry-after-rejection`.
 
-Kontor works out the approval's state from the archive alone, so `kontor status` never contacts the bank. Syncing stops when the bank asks for a TAN mid-sync, when it refuses anything (a 9xxx answer, such as a wrong PIN), when an approval the bank asks for during a login is declined or left unanswered, or when the approval's assumed validity runs out. After a refusal, `kontor login` refuses to try again without `--retry-after-rejection`: a few wrong PINs in a row lock David's online banking.
-
-`kontor status --json` answers Contract 6: `lastSyncAt`, `approvalExpiresAt`, `daysLeft` and `approvalNeeded`, plus `reason` and `lastSyncOutcome`. `lastSyncAt` counts a login's fetch as a sync.
+`kontor status --json` answers Contract 6, which /wrap relies on: `lastSyncAt`, `approvalExpiresAt`, `daysLeft` and `approvalNeeded`. /wrap shows only whether an approval is needed, never amounts. `lastSyncAt` counts a login's fetch as a sync.
 
 ## Archive
 
@@ -33,23 +30,9 @@ PostgreSQL holds the archive. Every archive table rejects UPDATE, DELETE and TRU
 
 The migrations create two roles where they don't exist: `kontor_sync` (insert and read the archive, update the connection) and `kontor_reader` (read the archive, never the connection).
 
-## Configuration
-
-| Variable | Used by | Meaning |
-| --- | --- | --- |
-| `DATABASE_URL` | all commands | The archive database. |
-| `KONTOR_APPROVAL_VALIDITY_DAYS` | all commands | How long an approval is assumed valid, 1 to 180 days. Defaults to 90. |
-| `KONTOR_FINTS_URL` | sync, login | The bank's FinTS endpoint. |
-| `KONTOR_FINTS_BANK_CODE` | sync, login | The bank code (BLZ). |
-| `KONTOR_FINTS_LOGIN_FILE` | sync, login | A file holding the online banking login name. |
-| `KONTOR_FINTS_PIN_FILE` | sync, login | A file holding the PIN. |
-| `KONTOR_FINTS_PRODUCT_ID_FILE` | sync, login | A file holding the FinTS product registration number. |
-
-Secrets are files, so they never appear in the environment. A value that still looks like a placeholder, such as `REPLACE_ME`, stops sync and login before they contact the bank.
-
 ## Agent door
 
-Agents reach Kontor only over a restricted SSH key on prod-1 whose forced command runs `kontor door`, which reads the agent's command line from `SSH_ORIGINAL_COMMAND`. The door splits the line itself, with no shell, and runs it only if it is one of the read commands: `status`, `accounts`, `balances`, `transactions` and `totals`. The door's container connects as `kontor_reader`, so even a command that slipped through could not write. The SSH setup lives in personal-infra.
+Agents reach Kontor only over a restricted SSH key on prod-1 whose forced command is `kontor door`. The door runs only the read commands, and its container connects as `kontor_reader`, so even a command that slipped through could not write. The SSH setup lives in personal-infra.
 
 The agent skill is in `apps/cli/skills/kontor`. Don't install it globally: Kontor is for life threads, never for code repositories. Link it into the skills directory of each life-thread project that needs it. It expects an SSH host alias `kontor` on the workstation.
 
