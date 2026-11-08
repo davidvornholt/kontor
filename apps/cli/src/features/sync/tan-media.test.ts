@@ -13,7 +13,9 @@ import { runSync } from './sync';
 
 // The simulated bank, like a Sparkasse, refuses a dialog that names a pushTAN
 // device it does not know with 9955, so a login has to learn the device's
-// name before it asks for the approval.
+// name before it asks for the approval. It lists the devices only in a dialog
+// whose approval request refers to that list, and refuses one without strong
+// authentication with 9075.
 
 const timeoutMs = 60_000;
 
@@ -54,8 +56,12 @@ const status = () => harness.run(currentApprovalStatus(), 'kontor_reader');
 const refusedDeviceName = () =>
   harness.bank.log.filter((entry) => entry.answers.includes(9955)).length;
 
+// Answer 3955: the bank sent an approval request to the device.
 const approvalRequests = () =>
-  harness.bank.log.filter((entry) => entry.tanProcess === '4').length;
+  harness.bank.log.filter((entry) => entry.answers.includes(3955)).length;
+
+const refusedAsOutdated = () =>
+  harness.bank.log.filter((entry) => entry.answers.includes(9075)).length;
 
 describe('the pushTAN device name', () => {
   it(
@@ -66,6 +72,7 @@ describe('the pushTAN device name', () => {
       const report = await harness.run(runLogin(options));
       expect(report.outcome).toBe('ok');
       expect(refusedDeviceName()).toBe(0);
+      expect(refusedAsOutdated()).toBe(0);
       expect(await storedDeviceName()).toBe(pushTanMediaName);
     },
     timeoutMs,
