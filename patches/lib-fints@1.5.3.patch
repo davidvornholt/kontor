@@ -84,6 +84,29 @@ index 0022e5d3a5007fb6f960912a71d000df8d366934..d0f41b30975c03ff7a77b5b3576900a5
              rawPortions.push(...nextResponseMessage
                  .findAllSegments(PARTED.Id)
                  .map((segment) => segment.rawData));
+diff --git a/dist/interactions/tanMediaInteraction.js b/dist/interactions/tanMediaInteraction.js
+index 6bd243edd917cd1c8f97f8615f68ba904f8ab66c..46a89c2188f213ee19f7312bf3ca2a384ecbc9a0 100644
+--- a/dist/interactions/tanMediaInteraction.js
++++ b/dist/interactions/tanMediaInteraction.js
+@@ -13,7 +13,7 @@ export class TanMediaInteraction extends CustomerOrderInteraction {
+         }
+         const hktab = {
+             header: { segId: HKTAB.Id, segNr: 0, version: version },
+-            mediaType: TanMediaType.All,
++            mediaType: TanMediaType.Active,
+             mediaClass: TanMediaClass.All,
+         };
+         return [hktab];
+@@ -21,7 +21,9 @@ export class TanMediaInteraction extends CustomerOrderInteraction {
+     handleResponse(response, clientResponse) {
+         const hitab = response.findSegment(HITAB.Id);
+         if (hitab) {
++            // Status 1 is active, 3 an active follow-up card; 2 and 4 are only available.
+             clientResponse.tanMediaList = (hitab.mediaList ?? [])
++                .filter((media) => media.status === 1 || media.status === 3)
+                 .map((media) => media.name)
+                 .filter((name) => name);
+             const tanMethod = this.dialog?.config.selectedTanMethod;
 diff --git a/dist/types/client.d.ts b/dist/types/client.d.ts
 index fc63d146f218a0b0e30caac62924b15f456105f4..2a3564935ce222372715f18b842c8b5338c90dc6 100644
 --- a/dist/types/client.d.ts

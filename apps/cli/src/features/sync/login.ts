@@ -68,6 +68,9 @@ const defaultStatusRequests = 60;
 
 const pushName = /push/iu;
 
+// The bank's answer to a pushTAN device name it does not know.
+const unknownDeviceCode = 9955;
+
 // Polls the bank at the pace its parameters ask for until David approves,
 // declines, or the time runs out.
 const pollForApproval = (
@@ -328,11 +331,6 @@ export const runLogin = Effect.fn('runLogin')(function* (
     setup ??
     (yield* nameTanMedium(session, progress)) ??
     (yield* authenticate(session, progress, options));
-  // The bank lists the pushTAN devices during the first approved dialog.
-  const media = session.selectedTanMethod()?.activeTanMedia ?? [];
-  if (session.tanMediaName() === undefined && media[0] !== undefined) {
-    session.setTanMediaName(media[0]);
-  }
   const pass: PassResult =
     authenticated === undefined
       ? yield* fetchAccounts(
@@ -353,6 +351,11 @@ export const runLogin = Effect.fn('runLogin')(function* (
   const ended: Ending = authenticated ??
     stopped ?? { outcome: 'ok', message: null };
   const method = session.selectedTanMethod();
+  // A device name the bank called unknown is not kept, so the next login
+  // asks for the list again.
+  const unknownDevice = [...progress.answers, ...pass.answers].some(
+    (answer) => answer.code === unknownDeviceCode,
+  );
   const summary = yield* writeRun({
     id,
     kind: 'login',
@@ -369,7 +372,7 @@ export const runLogin = Effect.fn('runLogin')(function* (
         : {
             bankingInformation: session.bankingInformation(),
             tanMethodId: method.id,
-            tanMediaName: session.tanMediaName(),
+            tanMediaName: unknownDevice ? undefined : session.tanMediaName(),
           },
   });
   return runReport({

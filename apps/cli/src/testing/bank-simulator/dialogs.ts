@@ -2,7 +2,6 @@ import { requestApproval } from './approvals';
 import {
   bankParameterSegments,
   bankParameterVersion,
-  pushTanMediaName,
   pushTanMethod,
   sepaAccountSegment,
   tanMediaSegment,
@@ -120,7 +119,8 @@ export const initDialog = (
   if (hktan?.tanProcess !== '4') {
     return [scaRequired()];
   }
-  if (hktan.tanMedia !== pushTanMediaName) {
+  const active = state.tanMedia.filter((medium) => medium.status === 1);
+  if (!active.some((medium) => medium.name === hktan.tanMedia)) {
     return [unknownDevice(hktan.header.segNr)];
   }
   if (approvalValid(state)) {
@@ -205,7 +205,7 @@ export const handleOrders = (
           }),
         ];
       case 'HKTAB':
-        return [executed(segNr), tanMediaSegment()];
+        return [executed(segNr), tanMediaSegment(state.tanMedia)];
       default:
         return [];
     }

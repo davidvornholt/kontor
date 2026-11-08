@@ -1,5 +1,6 @@
 import { addDays } from '../../shared/dates';
 import { checkCredentials, pollApproval } from './approvals';
+import type { SimulatedTanMedium } from './bank-parameters';
 import {
   answerCodes,
   approvalValid,
@@ -179,6 +180,9 @@ const controlsFor = (state: BankState) => ({
   // Kontor expects it to.
   expireApproval: () => {
     state.approvalGrantedAt = undefined;
+  },
+  setTanMedia: (media: ReadonlyArray<SimulatedTanMedium>) => {
+    state.tanMedia = [...media];
   },
   setPin: (pin: string) => {
     state.pin = pin;

@@ -2,10 +2,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { currentApprovalStatus } from '../../shared/approval-state';
-import { pushTanMediaName } from '../../testing/bank-simulator/bank-parameters';
+import {
+  defaultTanMedia,
+  pushTanMediaName,
+} from '../../testing/bank-simulator/bank-parameters';
 import { type Harness, startHarness } from '../../testing/harness';
 import { testLogin } from '../../testing/login-options';
 import { runLogin } from './login';
+import { runSync } from './sync';
 
 // The simulated bank, like a Sparkasse, refuses a dialog that names a pushTAN
 // device it does not know with 9955, so a login has to learn the device's
@@ -35,10 +39,23 @@ const storedDeviceName = async () => {
   return row?.name;
 };
 
+// As a connection stored before Kontor learned the name.
+const forgetDeviceName = () =>
+  harness.run(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient;
+      yield* sql`update bank_connection set tan_media_name = null`;
+    }),
+    'owner',
+  );
+
 const status = () => harness.run(currentApprovalStatus(), 'kontor_reader');
 
 const refusedDeviceName = () =>
   harness.bank.log.filter((entry) => entry.answers.includes(9955)).length;
+
+const approvalRequests = () =>
+  harness.bank.log.filter((entry) => entry.tanProcess === '4').length;
 
 describe('the pushTAN device name', () => {
   it(
@@ -55,7 +72,40 @@ describe('the pushTAN device name', () => {
   );
 
   it(
-    'is refused when David names a device the bank does not know',
+    'keeps syncs from contacting the bank while it is unknown',
+    async () => {
+      await forgetDeviceName();
+      expect((await status()).approvalNeeded).toBe(false);
+      const before = harness.bank.log.length;
+      const report = await harness.run(runSync());
+      expect(report.outcome).toBe('skipped');
+      expect(report.message).toContain('pushTAN device');
+      expect(harness.bank.log.length).toBe(before);
+    },
+    timeoutMs,
+  );
+
+  it(
+    'stops the login when the bank lists several active devices',
+    async () => {
+      harness.bank.controls.setTanMedia([
+        { name: pushTanMediaName, status: 1 },
+        { name: 'iPad', status: 1 },
+      ]);
+      const requests = approvalRequests();
+      const { options } = testLogin();
+      const report = await harness.run(runLogin(options));
+      harness.bank.controls.setTanMedia(defaultTanMedia);
+      expect(report.outcome).toBe('error');
+      expect(report.message).toContain('--tan-media');
+      expect(approvalRequests()).toBe(requests);
+      expect(await storedDeviceName()).toBeNull();
+    },
+    timeoutMs,
+  );
+
+  it(
+    'is not kept when the bank does not know it',
     async () => {
       harness.bank.controls.expireApproval();
       const { options } = testLogin({ tanMedia: 'Altes Handy' });
@@ -63,25 +113,23 @@ describe('the pushTAN device name', () => {
       expect(report.outcome).toBe('bank_rejected');
       expect(report.message).toContain('9955');
       expect((await status()).reason).toBe('bank-rejected');
+      expect(await storedDeviceName()).toBeNull();
     },
     timeoutMs,
   );
 
   it(
-    'is asked again when the stored connection has none',
+    'is asked again on the retry, skipping devices that are not active',
     async () => {
-      // As after a login the bank refused for lacking the name.
-      await harness.run(
-        Effect.gen(function* () {
-          const sql = yield* SqlClient;
-          yield* sql`update bank_connection set tan_media_name = null`;
-        }),
-        'owner',
-      );
+      harness.bank.controls.setTanMedia([
+        { name: 'Altes Handy', status: 2 },
+        { name: pushTanMediaName, status: 1 },
+      ]);
       const refusals = refusedDeviceName();
       const { options } = testLogin({ retryAfterRejection: true });
       harness.bank.controls.approveAfterPolls(1);
       const report = await harness.run(runLogin(options));
+      harness.bank.controls.setTanMedia(defaultTanMedia);
       expect(report.outcome).toBe('ok');
       expect(refusedDeviceName()).toBe(refusals);
       expect(await storedDeviceName()).toBe(pushTanMediaName);

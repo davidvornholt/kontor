@@ -205,8 +205,22 @@ export const sepaAccountSegment = (options: {
     })),
   });
 
-export const tanMediaSegment = (): ResponseSegment =>
+// A TAN device as HITAB lists it. Status 1 is active, 2 only available.
+export type SimulatedTanMedium = {
+  readonly name: string;
+  readonly status: number;
+};
+
+export const defaultTanMedia: ReadonlyArray<SimulatedTanMedium> = [
+  { name: pushTanMediaName, status: 1 },
+];
+
+// Every device, whatever the request asks for, so Kontor has to pick the
+// active ones itself.
+export const tanMediaSegment = (
+  media: ReadonlyArray<SimulatedTanMedium>,
+): ResponseSegment =>
   segment('HITAB', 5, {
     tanUsage: 0,
-    mediaList: [{ class: 'A', status: 1, name: pushTanMediaName }],
+    mediaList: media.map(({ name, status }) => ({ class: 'A', status, name })),
   });

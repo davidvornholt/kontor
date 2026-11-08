@@ -1,5 +1,9 @@
 import { bankToday } from '../../shared/dates';
-import type { DecoupledTiming } from './bank-parameters';
+import {
+  type DecoupledTiming,
+  defaultTanMedia,
+  type SimulatedTanMedium,
+} from './bank-parameters';
 import type { ContinuationAnswer, OrderContext } from './orders';
 import type { SimulatedAccount } from './statements';
 import type { Answer, RequestSegment, ResponseSegment } from './wire';
@@ -56,6 +60,7 @@ export type BankState = {
   rejectApprovals: boolean;
   statementsNeedApproval: boolean;
   failStatusRequests: boolean;
+  tanMedia: ReadonlyArray<SimulatedTanMedium>;
   readonly dialogs: Map<string, Dialog>;
   readonly pending: Map<string, PendingApproval>;
   counter: number;
@@ -82,6 +87,7 @@ export const createBankState = (options: SimulatedBankOptions): BankState => ({
   rejectApprovals: false,
   statementsNeedApproval: false,
   failStatusRequests: false,
+  tanMedia: defaultTanMedia,
   dialogs: new Map(),
   pending: new Map(),
   counter: 0,
