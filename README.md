@@ -22,7 +22,7 @@ Syncing stops when the bank asks for a TAN mid-sync, when it refuses anything (a
 
 Never retry a refused login blindly: three wrong PINs in a row lock David's online banking. If the refusal names the PIN or login name, correct that secret first. `kontor login` tries again after a refusal only with `--retry-after-rejection`.
 
-`kontor status --json` answers Contract 6, which /wrap relies on: `lastSyncAt`, `approvalExpiresAt`, `daysLeft` and `approvalNeeded`. /wrap shows only whether an approval is needed, never amounts. `lastSyncAt` counts a login's fetch as a sync.
+`kontor status --json` answers Contract 6: `lastSyncAt`, `approvalExpiresAt`, `daysLeft` and `approvalNeeded`, plus `reason` and `lastSyncOutcome`. `lastSyncAt` is the end of the last sync or login that read every account. A run that stops earlier keeps what it read, so the archive can hold bookings while `lastSyncAt` is null. `lastSyncOutcome` stays null until Kontor records its first run, whatever the outcome. /wrap relies on `approvalNeeded` and on that null, and shows only whether an approval is needed, never amounts.
 
 ## Archive
 
@@ -32,7 +32,7 @@ PostgreSQL holds the archive. A switch between CAMT and MT940 changes the bookin
 
 Agents reach Kontor only over a restricted SSH key on prod-1, whose forced command ends in `kontor door` inside a fresh reader container. The door runs only the read commands, and its container connects as `kontor_reader`, so even a command that slipped through could not write. The SSH setup lives in personal-infra. On a workstation, `kontor` is nix-config's SSH client for the door: it wraps each argument in single quotes and sends a `'` as `'"'"'`, so `tokenize` in `features/door/door.ts` must keep reading that as the original words.
 
-The agent skill is in `apps/cli/skills/kontor`. Don't install it globally: Kontor is for life threads, never for code repositories. nix-config can't install it either, because this repository is private and root evaluates nix-config's flake. life's AGENTS.md points its threads to the skill in the z890's checkout, `~/dev/kontor/apps/cli/skills/kontor/SKILL.md`.
+The agent skill is in `apps/cli/skills/kontor`. Don't install it globally: Kontor is for life threads, never for code repositories. life's AGENTS.md points its threads to the skill in the z890's checkout, `~/dev/kontor/apps/cli/skills/kontor/SKILL.md`.
 
 ## Development
 
