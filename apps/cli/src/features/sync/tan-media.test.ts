@@ -51,6 +51,22 @@ const forgetDeviceName = () =>
     'owner',
   );
 
+// As parameters stored before the bank said which accounts are SEPA accounts,
+// which makes lib-fints ask for the SEPA details in the next dialog.
+const forgetSepaDetails = () =>
+  harness.run(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient;
+      yield* sql`
+        update bank_connection set banking_information = jsonb_set(
+          banking_information,
+          '{upd,bankAccounts}',
+          (select jsonb_agg(account - 'isSepaAccount')
+             from jsonb_array_elements(banking_information->'upd'->'bankAccounts') account))`;
+    }),
+    'owner',
+  );
+
 const status = () => harness.run(currentApprovalStatus(), 'kontor_reader');
 
 const refusedDeviceName = () =>
@@ -59,6 +75,9 @@ const refusedDeviceName = () =>
 // Answer 3955: the bank sent an approval request to the device.
 const approvalRequests = () =>
   harness.bank.log.filter((entry) => entry.answers.includes(3955)).length;
+
+const refusedInDeviceDialog = () =>
+  harness.bank.log.filter((entry) => entry.answers.includes(9010)).length;
 
 const refusedAsOutdated = () =>
   harness.bank.log.filter((entry) => entry.answers.includes(9075)).length;
@@ -139,6 +158,21 @@ describe('the pushTAN device name', () => {
       harness.bank.controls.setTanMedia(defaultTanMedia);
       expect(report.outcome).toBe('ok');
       expect(refusedDeviceName()).toBe(refusals);
+      expect(await storedDeviceName()).toBe(pushTanMediaName);
+    },
+    timeoutMs,
+  );
+
+  it(
+    'is asked in a dialog of its own, even when other details are missing',
+    async () => {
+      await forgetDeviceName();
+      await forgetSepaDetails();
+      const { options } = testLogin();
+      harness.bank.controls.approveAfterPolls(1);
+      const report = await harness.run(runLogin(options));
+      expect(report.outcome).toBe('ok');
+      expect(refusedInDeviceDialog()).toBe(0);
       expect(await storedDeviceName()).toBe(pushTanMediaName);
     },
     timeoutMs,

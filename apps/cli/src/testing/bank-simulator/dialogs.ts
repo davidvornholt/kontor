@@ -230,7 +230,20 @@ export const handleOrders = (
           }),
         ];
       case 'HKTAB':
-        return [executed(segNr), tanMediaSegment(state.tanMedia)];
+        // A Sparkasse lists only all media, as HBCI4Java notes.
+        return (order as { readonly mediaType?: number }).mediaType === 0
+          ? [executed(segNr), tanMediaSegment(state.tanMedia)]
+          : [
+              segmentAnswers(
+                [
+                  {
+                    code: 9210,
+                    text: 'Wert für Art des TAN-Mediums unzulässig.',
+                  },
+                ],
+                segNr,
+              ),
+            ];
       default:
         return [];
     }

@@ -54,6 +54,16 @@ const needsReadyDialog = (
       !(value.header.segId === 'HKTAB' && dialog.forTanMedia),
   );
 
+// A dialog opened for the TAN media serves that order alone (FinTS PIN/TAN
+// B.4.3.1).
+const carriesOtherOrders = (request: ReadonlyArray<RequestSegment>): boolean =>
+  request.some(
+    (value) =>
+      value.header.segId.startsWith('HK') &&
+      value.header.segId !== 'HKTAB' &&
+      value.header.segId !== 'HKTAN',
+  );
+
 // A message in a dialog whose credentials checked out.
 const route = (
   state: BankState,
@@ -75,6 +85,13 @@ const route = (
   }
   if (!dialog.ready && needsReadyDialog(dialog, request)) {
     return [scaRequired()];
+  }
+  if (dialog.forTanMedia && carriesOtherOrders(request)) {
+    return [
+      segmentAnswers([
+        { code: 9010, text: 'Auftrag in diesem Dialog nicht zulässig.' },
+      ]),
+    ];
   }
   return handleOrders(state, dialog, request);
 };
