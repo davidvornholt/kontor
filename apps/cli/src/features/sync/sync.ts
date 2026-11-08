@@ -100,6 +100,15 @@ export const runSync = Effect.fn('runSync')(function* () {
     });
   }
   const session = opened.success;
+  if (session.needsTanMediaName()) {
+    return yield* recordWithoutBank({
+      id,
+      startedAt,
+      outcome: 'skipped',
+      message:
+        'Kontor did not contact the bank: the bank needs the name of the pushTAN device, and Kontor does not know it. Run kontor login.',
+    });
+  }
   const lastBookings = yield* readLastBookings();
   const pass = yield* fetchAccounts(
     session,

@@ -1,3 +1,38 @@
+diff --git a/dist/client.js b/dist/client.js
+index 180aef1b5543e186d3b15e1c8eda83471ca3336f..c0e99837a909fd87757db3258bd7ce253f3b4843 100644
+--- a/dist/client.js
++++ b/dist/client.js
+@@ -8,6 +8,7 @@ import { ElectronicStatementInteraction, } from './interactions/electronicStatem
+ import { PortfolioInteraction, } from './interactions/portfolioInteraction.js';
+ import { StatementInteractionCAMT } from './interactions/statementInteractionCAMT.js';
+ import { StatementInteractionMT940 } from './interactions/statementInteractionMT940.js';
++import { TanMediaInteraction } from './interactions/tanMediaInteraction.js';
+ import { DKKKU } from './segments/DKKKU.js';
+ import { HKCAZ } from './segments/HKCAZ.js';
+ import { HKEKA } from './segments/HKEKA.js';
+@@ -50,6 +51,22 @@ export class FinTSClient {
+     selectTanMedia(tanMediaName) {
+         this.config.selectTanMedia(tanMediaName);
+     }
++    /**
++     * Fetches the names of the user's TAN media (HKTAB). The dialog runs without the
++     * selected TAN method, as banks allow for this order: a bank that wants the media
++     * name refuses a dialog opened with the method but without a name it knows.
++     * @returns the TAN media response, with the names in tanMediaList
++     */
++    async getTanMedia() {
++        const tanMethodId = this.config.tanMethodId;
++        this.config.tanMethodId = undefined;
++        try {
++            return await this.startCustomerOrderInteraction(new TanMediaInteraction());
++        }
++        finally {
++            this.config.tanMethodId = tanMethodId;
++        }
++    }
+     /**
+      * Synchronizes information with the bank, updating config.bankingInformation
+      * @returns the synchronization response
 diff --git a/dist/dialog.js b/dist/dialog.js
 index 0022e5d3a5007fb6f960912a71d000df8d366934..d0f41b30975c03ff7a77b5b3576900a517c2ab39 100644
 --- a/dist/dialog.js
@@ -49,3 +84,50 @@ index 0022e5d3a5007fb6f960912a71d000df8d366934..d0f41b30975c03ff7a77b5b3576900a5
              rawPortions.push(...nextResponseMessage
                  .findAllSegments(PARTED.Id)
                  .map((segment) => segment.rawData));
+diff --git a/dist/interactions/tanMediaInteraction.js b/dist/interactions/tanMediaInteraction.js
+index 6bd243edd917cd1c8f97f8615f68ba904f8ab66c..46a89c2188f213ee19f7312bf3ca2a384ecbc9a0 100644
+--- a/dist/interactions/tanMediaInteraction.js
++++ b/dist/interactions/tanMediaInteraction.js
+@@ -13,7 +13,7 @@ export class TanMediaInteraction extends CustomerOrderInteraction {
+         }
+         const hktab = {
+             header: { segId: HKTAB.Id, segNr: 0, version: version },
+-            mediaType: TanMediaType.All,
++            mediaType: TanMediaType.Active,
+             mediaClass: TanMediaClass.All,
+         };
+         return [hktab];
+@@ -21,7 +21,9 @@ export class TanMediaInteraction extends CustomerOrderInteraction {
+     handleResponse(response, clientResponse) {
+         const hitab = response.findSegment(HITAB.Id);
+         if (hitab) {
++            // Status 1 is active, 3 an active follow-up card; 2 and 4 are only available.
+             clientResponse.tanMediaList = (hitab.mediaList ?? [])
++                .filter((media) => media.status === 1 || media.status === 3)
+                 .map((media) => media.name)
+                 .filter((name) => name);
+             const tanMethod = this.dialog?.config.selectedTanMethod;
+diff --git a/dist/types/client.d.ts b/dist/types/client.d.ts
+index fc63d146f218a0b0e30caac62924b15f456105f4..2a3564935ce222372715f18b842c8b5338c90dc6 100644
+--- a/dist/types/client.d.ts
++++ b/dist/types/client.d.ts
+@@ -5,6 +5,7 @@ import type { StatementResponse } from './interactions/customerInteraction.js';
+ import { type ElectronicStatementOptions, type ElectronicStatementResponse } from './interactions/electronicStatementInteraction.js';
+ import type { InitResponse } from './interactions/initDialogInteraction.js';
+ import { type PortfolioResponse } from './interactions/portfolioInteraction.js';
++import type { TanMediaResponse } from './interactions/tanMediaInteraction.js';
+ import type { TanMethod } from './tanMethod.js';
+ export interface SynchronizeResponse extends InitResponse {
+ }
+@@ -35,6 +36,11 @@ export declare class FinTSClient {
+      * @returns the synchronization response
+      */
+     synchronize(): Promise<SynchronizeResponse>;
++    /**
++     * Fetches the names of the user's TAN media (HKTAB) in a dialog without the selected TAN method
++     * @returns the TAN media response, with the names in tanMediaList
++     */
++    getTanMedia(): Promise<TanMediaResponse>;
+     /**
+      * Continues the synchronization transaction when a TAN is required
+      * @param tanReference The TAN reference provided in the first call's response

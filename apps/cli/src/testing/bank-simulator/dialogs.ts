@@ -81,13 +81,30 @@ const initPayload = (
   ];
 };
 
+// What a Sparkasse answers when the dialog names a pushTAN device it does not
+// know, including the "default" lib-fints sends without a name.
+const unknownDevice = (segNr: number): ResponseSegment =>
+  segmentAnswers(
+    [
+      {
+        code: 9955,
+        text: 'Auftrag nicht ausgeführt - Die Gerätebezeichnung ist unbekannt.',
+      },
+      { code: 3905, text: 'Es wurde keine Challenge erzeugt.' },
+    ],
+    segNr,
+  );
+
 export const initDialog = (
   state: BankState,
   dialog: Dialog,
   request: ReadonlyArray<RequestSegment>,
 ): ReadonlyArray<ResponseSegment> => {
   const hktan = findSegment(request, 'HKTAN') as
-    | (RequestSegment & { readonly tanProcess?: string })
+    | (RequestSegment & {
+        readonly tanProcess?: string;
+        readonly tanMedia?: string;
+      })
     | undefined;
   const signature = findSegment(request, 'HNSHK') as
     | { readonly secFunc?: number }
@@ -101,6 +118,10 @@ export const initDialog = (
   }
   if (hktan?.tanProcess !== '4') {
     return [scaRequired()];
+  }
+  const active = state.tanMedia.filter((medium) => medium.status === 1);
+  if (!active.some((medium) => medium.name === hktan.tanMedia)) {
+    return [unknownDevice(hktan.header.segNr)];
   }
   if (approvalValid(state)) {
     dialog.ready = true;
@@ -184,7 +205,7 @@ export const handleOrders = (
           }),
         ];
       case 'HKTAB':
-        return [executed(segNr), tanMediaSegment()];
+        return [executed(segNr), tanMediaSegment(state.tanMedia)];
       default:
         return [];
     }

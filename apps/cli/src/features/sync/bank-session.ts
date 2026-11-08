@@ -24,7 +24,8 @@ import {
 // first into an error and keeps the second out of its logs. lib-fints's
 // debug mode, which logs requests including the PIN, is never enabled.
 // patches/lib-fints@1.5.3.patch bounds the 3040 continuation lib-fints
-// follows and turns a refused portion into a refused request.
+// follows, turns a refused portion into a refused request, and adds
+// getTanMedia, which lists the TAN devices without a TAN method.
 
 export const productVersion = '0.1';
 
@@ -78,6 +79,10 @@ const maxErrorLength = 160;
 
 // FinTS answers from 9000 on refuse the request.
 const firstRejectionCode = 9000;
+
+// The TAN method's parameters say the bank needs the device's name
+// (TanMediaRequirement.Required, which lib-fints does not export).
+const tanMediaRequired = 2;
 
 const errorText = (value: unknown): string =>
   (value instanceof Error ? value.message : String(value)).slice(
@@ -305,6 +310,17 @@ const makeSession = (client: FinTSClient) => ({
   setTanMediaName: (name: string): void => {
     client.config.tanMediaName = name;
   },
+  // Without a name, lib-fints sends "default", which a Sparkasse refuses
+  // with 9955 (the device name is unknown).
+  needsTanMediaName: (): boolean =>
+    client.config.selectedTanMethod?.tanMediaRequirement === tanMediaRequired &&
+    client.config.tanMediaName === undefined,
+  tanMedia: () =>
+    call('TAN media request', () => client.getTanMedia()).pipe(
+      Effect.map(({ value }) =>
+        replyOf(value, (): ReadonlyArray<string> => value.tanMediaList ?? []),
+      ),
+    ),
   synchronize: () =>
     call('Dialog initialisation', () => client.synchronize()).pipe(
       Effect.map(({ value }) => replyOf(value, () => undefined)),
