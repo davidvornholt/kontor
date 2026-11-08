@@ -191,6 +191,39 @@ const firstContact = (
     ),
   );
 
+// A bank that needs the pushTAN device's name refuses a dialog opened
+// without the right one, so Kontor asks for the device list first, in a
+// dialog that needs no approval.
+const nameTanMedium = (
+  session: BankSession,
+  progress: Progress,
+): Effect.Effect<Ending | undefined> =>
+  Effect.gen(function* () {
+    if (!session.needsTanMediaName()) {
+      return;
+    }
+    const reply = yield* session.tanMedia();
+    progress.answers.push(...reply.answers);
+    if (reply._tag !== 'Done') {
+      return rejectedEnding(progress, reply.answers, yield* nowIso);
+    }
+    const [only, ...others] = reply.value;
+    if (only === undefined || others.length > 0) {
+      return {
+        outcome: 'error' as const,
+        message:
+          only === undefined
+            ? 'The bank needs the name of the pushTAN device but lists none. Run kontor login --tan-media with the name the S-pushTAN app shows.'
+            : `The bank lists several TAN devices: ${reply.value.join(', ')}. Run kontor login --tan-media with the one that should receive the approvals.`,
+      };
+    }
+    session.setTanMediaName(only);
+  }).pipe(
+    Effect.catch((error) =>
+      Effect.succeed({ outcome: 'error' as const, message: error.message }),
+    ),
+  );
+
 // Opens a dialog with strong authentication: the bank either asks for an
 // approval, which David gives in the app, or confirms the last one holds.
 const authenticate = (
@@ -292,7 +325,9 @@ export const runLogin = Effect.fn('runLogin')(function* (
     session.setTanMediaName(options.tanMedia);
   }
   const authenticated =
-    setup ?? (yield* authenticate(session, progress, options));
+    setup ??
+    (yield* nameTanMedium(session, progress)) ??
+    (yield* authenticate(session, progress, options));
   // The bank lists the pushTAN devices during the first approved dialog.
   const media = session.selectedTanMethod()?.activeTanMedia ?? [];
   if (session.tanMediaName() === undefined && media[0] !== undefined) {
