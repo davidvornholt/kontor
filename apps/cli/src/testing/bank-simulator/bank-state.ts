@@ -35,6 +35,8 @@ export type Dialog = {
   readonly id: string;
   ready: boolean;
   approvedHere: boolean;
+  // Opened only to list the TAN media, which it serves without an approval.
+  forTanMedia: boolean;
 };
 
 export type PendingApproval = {

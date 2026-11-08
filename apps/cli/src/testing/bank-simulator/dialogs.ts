@@ -15,6 +15,7 @@ import {
   findSegment,
   orderContext,
   systemId,
+  textFor,
 } from './bank-state';
 import {
   balanceOrder,
@@ -24,6 +25,7 @@ import {
   statementOrder,
 } from './orders';
 import {
+  messageAnswers,
   type RequestSegment,
   type ResponseSegment,
   segment,
@@ -95,6 +97,31 @@ const unknownDevice = (segNr: number): ResponseSegment =>
     segNr,
   );
 
+// What a Sparkasse answers when a dialog other than the synchronisation goes
+// without strong authentication, as clients did before PSD2.
+const outdatedClient = (
+  segNr: number | undefined,
+): ReadonlyArray<ResponseSegment> => [
+  messageAnswers([{ code: 9050, text: textFor[9050] ?? '' }]),
+  segmentAnswers(
+    [
+      {
+        code: 9075,
+        text: 'Banking-Programm nicht PSD2-fähig, bitte aktualisieren.',
+      },
+    ],
+    segNr,
+  ),
+];
+
+const noApprovalNeeded = (segNr: number): ReadonlyArray<ResponseSegment> => [
+  segmentAnswers(
+    [{ code: 3076, text: 'Starke Kundenauthentifizierung nicht notwendig.' }],
+    segNr,
+  ),
+  segment('HITAN', 7, { tanProcess: '4', orderReference: 'noref' }),
+];
+
 export const initDialog = (
   state: BankState,
   dialog: Dialog,
@@ -103,6 +130,7 @@ export const initDialog = (
   const hktan = findSegment(request, 'HKTAN') as
     | (RequestSegment & {
         readonly tanProcess?: string;
+        readonly segId?: string;
         readonly tanMedia?: string;
       })
     | undefined;
@@ -111,13 +139,22 @@ export const initDialog = (
     | undefined;
   const payload = () => initPayload(state, request);
   // Without the two-step method (security function 999, the one-step
-  // method) the bank only hands out its parameters, as for the first
-  // contact of a new client; the dialog then accepts no orders.
+  // method) the bank only hands out its parameters in a synchronisation,
+  // as for the first contact of a new client; the dialog then accepts no
+  // orders.
   if (signature?.secFunc !== pushTanMethod) {
-    return payload();
+    return findSegment(request, 'HKSYN') === undefined
+      ? outdatedClient(findSegment(request, 'HKIDN')?.header.segNr)
+      : payload();
   }
   if (hktan?.tanProcess !== '4') {
     return [scaRequired()];
+  }
+  // A dialog that only lists the TAN media refers to HKTAB, and the bank
+  // ignores the device name in it (FinTS PIN/TAN B.4.3.1).
+  if (hktan.segId === 'HKTAB') {
+    dialog.forTanMedia = true;
+    return [...payload(), ...noApprovalNeeded(hktan.header.segNr)];
   }
   const active = state.tanMedia.filter((medium) => medium.status === 1);
   if (!active.some((medium) => medium.name === hktan.tanMedia)) {
@@ -125,19 +162,7 @@ export const initDialog = (
   }
   if (approvalValid(state)) {
     dialog.ready = true;
-    return [
-      ...payload(),
-      segmentAnswers(
-        [
-          {
-            code: 3076,
-            text: 'Starke Kundenauthentifizierung nicht notwendig.',
-          },
-        ],
-        hktan.header.segNr,
-      ),
-      segment('HITAN', 7, { tanProcess: '4', orderReference: 'noref' }),
-    ];
+    return [...payload(), ...noApprovalNeeded(hktan.header.segNr)];
   }
   return requestApproval(state, dialog, 'init', {
     tanRefSegNr: hktan.header.segNr,
@@ -205,7 +230,20 @@ export const handleOrders = (
           }),
         ];
       case 'HKTAB':
-        return [executed(segNr), tanMediaSegment(state.tanMedia)];
+        // A Sparkasse lists only all media, as HBCI4Java notes.
+        return (order as { readonly mediaType?: number }).mediaType === 0
+          ? [executed(segNr), tanMediaSegment(state.tanMedia)]
+          : [
+              segmentAnswers(
+                [
+                  {
+                    code: 9210,
+                    text: 'Wert für Art des TAN-Mediums unzulässig.',
+                  },
+                ],
+                segNr,
+              ),
+            ];
       default:
         return [];
     }

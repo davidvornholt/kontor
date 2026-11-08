@@ -41,14 +41,27 @@ type Handled = {
   readonly segments: ReadonlyArray<ResponseSegment>;
 };
 
-// Orders that need no approval (SEPA account details, TAN media) are served
-// in any initialised dialog, as banks do.
-const needsReadyDialog = (request: ReadonlyArray<RequestSegment>): boolean =>
+// SEPA account details need no approval in any initialised dialog, and the
+// TAN media none in a dialog opened to list them, as banks do.
+const needsReadyDialog = (
+  dialog: Dialog,
+  request: ReadonlyArray<RequestSegment>,
+): boolean =>
   request.some(
     (value) =>
       value.header.segId.startsWith('HK') &&
       value.header.segId !== 'HKSPA' &&
-      value.header.segId !== 'HKTAB',
+      !(value.header.segId === 'HKTAB' && dialog.forTanMedia),
+  );
+
+// A dialog opened for the TAN media serves that order alone (FinTS PIN/TAN
+// B.4.3.1).
+const carriesOtherOrders = (request: ReadonlyArray<RequestSegment>): boolean =>
+  request.some(
+    (value) =>
+      value.header.segId.startsWith('HK') &&
+      value.header.segId !== 'HKTAB' &&
+      value.header.segId !== 'HKTAN',
   );
 
 // A message in a dialog whose credentials checked out.
@@ -70,8 +83,15 @@ const route = (
   if (findSegment(request, 'HKIDN') !== undefined) {
     return initDialog(state, dialog, request);
   }
-  if (!dialog.ready && needsReadyDialog(request)) {
+  if (!dialog.ready && needsReadyDialog(dialog, request)) {
     return [scaRequired()];
+  }
+  if (dialog.forTanMedia && carriesOtherOrders(request)) {
+    return [
+      segmentAnswers([
+        { code: 9010, text: 'Auftrag in diesem Dialog nicht zulässig.' },
+      ]),
+    ];
   }
   return handleOrders(state, dialog, request);
 };
@@ -86,7 +106,12 @@ const handleMessage = (
   const requestedId = header?.dialogId ?? '0';
   const dialog =
     requestedId === '0'
-      ? { id: nextId(state, 'SIM-DIALOG'), ready: false, approvedHere: false }
+      ? {
+          id: nextId(state, 'SIM-DIALOG'),
+          ready: false,
+          approvedHere: false,
+          forTanMedia: false,
+        }
       : state.dialogs.get(requestedId);
   if (dialog === undefined) {
     return {
