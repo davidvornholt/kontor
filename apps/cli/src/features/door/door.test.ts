@@ -47,6 +47,24 @@ describe('splitting a command line', () => {
     ]);
   });
 
+  // nix-config's `kontor` client quotes each argument this way.
+  it("reads the workstation client's quoting back as the original words", () => {
+    const quote = (word: string) => `'${word.replaceAll("'", `'"'"'`)}'`;
+    const original = [
+      'totals',
+      '--counterparty',
+      'PayPal Europe',
+      "it's",
+      'say "hi"',
+      `'"'`,
+      '',
+      'a\\b',
+      '$(id); `id` | *',
+      'Grüße',
+    ];
+    expect(words(original.map(quote).join(' '))).toEqual(original);
+  });
+
   it('refuses control characters, unclosed quotes and long lines', () => {
     expect(Result.isFailure(tokenize('status\nsync'))).toBe(true);
     expect(Result.isFailure(tokenize('status\tx'))).toBe(true);

@@ -30,9 +30,9 @@ PostgreSQL holds the archive. A switch between CAMT and MT940 changes the bookin
 
 ## Agent door
 
-Agents reach Kontor only over a restricted SSH key on prod-1, whose forced command ends in `kontor door` inside a fresh reader container. The door runs only the read commands, and its container connects as `kontor_reader`, so even a command that slipped through could not write. The SSH setup lives in personal-infra.
+Agents reach Kontor only over a restricted SSH key on prod-1, whose forced command ends in `kontor door` inside a fresh reader container. The door runs only the read commands, and its container connects as `kontor_reader`, so even a command that slipped through could not write. The SSH setup lives in personal-infra. On a workstation, `kontor` is nix-config's SSH client for the door: it wraps each argument in single quotes and sends a `'` as `'"'"'`, so `tokenize` in `features/door/door.ts` must keep reading that as the original words.
 
-The agent skill is in `apps/cli/skills/kontor`. Don't install it globally: Kontor is for life threads, never for code repositories. Link it into the skills directory of each life-thread project that needs it. It expects an SSH host alias `kontor` on the workstation.
+The agent skill is in `apps/cli/skills/kontor`, and `nix/agent-skills.nix` packages it for nix-config. Don't install it globally: Kontor is for life threads, never for code repositories. nix-config puts it in `~/.local/share/kontor/skills/kontor`, where no agent looks for skills, and life's AGENTS.md points its threads to it.
 
 ## Development
 
