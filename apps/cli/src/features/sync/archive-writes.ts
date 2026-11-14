@@ -11,8 +11,9 @@ import type {
   TransactionRecord,
 } from './mapping';
 
-// Everything a sync or login run writes, in one transaction at its end: the
-// run, what it read, the approval events it saw, and the bank connection
+// What a sync or login run writes. A sync first records its bank contact on
+// its own, then everything else goes in one transaction at the run's end:
+// the run, what it read, the approval events it saw, and the bank connection
 // state. The archive tables are append-only; an overlapping fetch adds only
 // what is new because every insert skips rows that exist.
 

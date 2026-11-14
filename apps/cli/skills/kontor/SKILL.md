@@ -14,7 +14,7 @@ kontor transactions --text amazon --from 2026-10-01
 Run `kontor help` before your first query, and `kontor <command> --help` for a command's options. Quote arguments as for any command: `kontor totals --counterparty 'PayPal Europe' --group-by month`. Output is JSON on stdout. Errors are JSON on stderr and exit 1, or 2 for invalid arguments.
 
 - The archive is only as fresh as `kontor status` says. `lastSyncAt` is when a sync or login last read every account. While it is null, no sync has completed, but a login that stopped early may still have archived some accounts: query as usual, report what the archive holds, and say that it may be incomplete. Say that there is no bank data yet only when `kontor accounts` lists none.
-- When `approvalNeeded` is true, Kontor is not syncing; tell David to run `sudo kontor-login` on prod-1 and approve the push in S-pushTAN.
+- When `approvalNeeded` is true, Kontor is not syncing; tell David to run `sudo kontor-login` on prod-1 and approve the push in S-pushTAN if the bank sends one. With `reason` `outcome-unclear`, a sync may still be running, so check `kontor status` again a few minutes later before telling David. If it stays, say that the last sync may have used a wrong PIN and that he should check the PIN before he logs in, because three wrong PINs lock his online banking.
 - If `kontor` is missing or fails with the tag `DoorUnavailable`, the door is not reachable from this machine. Tell David instead of trying other hosts or keys.
 
 ## Matching Amazon and PayPal bookings to mail

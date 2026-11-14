@@ -28,8 +28,7 @@ export const syncKind = pgEnum('sync_kind', ['sync', 'login']);
 // because a new approval is needed. approval_required: the bank asked for a
 // pushTAN approval the run could not give. bank_rejected: the bank refused
 // the dialog (a 9xxx answer, such as a wrong PIN). error: the run failed
-// without a clear answer from the bank, such as a network error or a reply
-// Kontor could not read.
+// otherwise, such as on a network error or a reply Kontor could not use.
 export const syncOutcome = pgEnum('sync_outcome', [
   'ok',
   'skipped',
