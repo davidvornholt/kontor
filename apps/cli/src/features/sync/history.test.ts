@@ -149,7 +149,7 @@ describe('a day with more bookings than a page holds', () => {
 
 describe('a continuation the bank does not finish', () => {
   it(
-    'fails a sync when the bank sends the same continuation mark again',
+    'stops syncing when the bank sends the same continuation mark again',
     async () => {
       harness.bank.controls.answerContinuations('same-mark');
       const before = harness.bank.log.length;
@@ -163,6 +163,14 @@ describe('a continuation the bank does not finish', () => {
       // The order and one continuation, and nothing after that.
       expect(statementRequests).toHaveLength(2);
       expect(sent.at(-1)).toBe(statementRequests[1]);
+      // lib-fints gave up on the bank's reply, so Kontor never saw what the
+      // bank answered and waits for the next login.
+      expect(
+        await harness.run(currentApprovalStatus(), 'kontor_reader'),
+      ).toMatchObject({ approvalNeeded: true, reason: 'outcome-unclear' });
+      expect((await harness.run(runLogin(testLogin().options))).outcome).toBe(
+        'ok',
+      );
     },
     timeoutMs,
   );

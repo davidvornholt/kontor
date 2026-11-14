@@ -39,6 +39,7 @@ const archiveTables = [
   'account',
   'balance_observation',
   'bank_transaction',
+  'bank_contact',
 ] as const;
 
 describe('append-only archive', () => {

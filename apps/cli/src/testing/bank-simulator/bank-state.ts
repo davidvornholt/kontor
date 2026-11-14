@@ -39,6 +39,10 @@ export type Dialog = {
   forTanMedia: boolean;
 };
 
+// What happens to the bank's reply after it handled a message: it arrives,
+// it arrives garbled so that Kontor cannot decode it, or it never arrives.
+export type LostReplies = 'none' | 'garbled' | 'withheld';
+
 export type PendingApproval = {
   readonly dialogId: string;
   readonly kind: 'init' | 'order';
@@ -62,6 +66,8 @@ export type BankState = {
   rejectApprovals: boolean;
   statementsNeedApproval: boolean;
   failStatusRequests: boolean;
+  lostReplies: LostReplies;
+  readonly withheld: Array<() => void>;
   tanMedia: ReadonlyArray<SimulatedTanMedium>;
   readonly dialogs: Map<string, Dialog>;
   readonly pending: Map<string, PendingApproval>;
@@ -89,6 +95,8 @@ export const createBankState = (options: SimulatedBankOptions): BankState => ({
   rejectApprovals: false,
   statementsNeedApproval: false,
   failStatusRequests: false,
+  lostReplies: 'none',
+  withheld: [],
   tanMedia: defaultTanMedia,
   dialogs: new Map(),
   pending: new Map(),

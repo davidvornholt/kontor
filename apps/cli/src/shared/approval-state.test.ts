@@ -76,6 +76,13 @@ describe('approval status', () => {
     expect(approvalStatus(sameMoment, approved + 5 * day, 90).reason).toBe(
       'bank-rejected',
     );
+    const unclear = facts({
+      lastBlock: { kind: 'outcome_unclear', at: '2026-10-05T03:00:00.000Z' },
+    });
+    expect(approvalStatus(unclear, approved + 5 * day, 90)).toMatchObject({
+      approvalNeeded: true,
+      reason: 'outcome-unclear',
+    });
   });
 
   it('remembers a refusal from before the first approval', () => {

@@ -27,7 +27,8 @@ export type ApprovalEventKind =
   | 'approved'
   | 'confirmed'
   | 'sca_requested'
-  | 'bank_rejected';
+  | 'bank_rejected'
+  | 'outcome_unclear';
 
 export type ApprovalEventRecord = {
   readonly kind: ApprovalEventKind;
@@ -96,6 +97,17 @@ export const readLastBookings = Effect.fn('readLastBookings')(function* () {
     group by account.iban
   `;
   return new Map(rows.map((row) => [row.iban, row.lastBooking]));
+});
+
+// Committed before a sync's first bank request, so a run that dies before
+// its final transaction still stops the next sync; see bank_contact in the
+// schema.
+export const recordBankContact = Effect.fn('recordBankContact')(function* (
+  id: string,
+  startedAt: string,
+) {
+  const sql = yield* SqlClient;
+  yield* sql`insert into bank_contact ${sql.insert({ id, startedAt })}`;
 });
 
 const insertChunk = 500;

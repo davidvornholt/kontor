@@ -7,7 +7,11 @@ import type {
   FetchedStatements,
   Reply,
 } from './bank-session';
-import type { BankCallError, StatementParseError } from './errors/errors';
+import type {
+  BankCallError,
+  BankUnreachableError,
+  StatementParseError,
+} from './errors/errors';
 import {
   type AccountRecord,
   accountRecord,
@@ -23,7 +27,10 @@ import {
 // it read so far, so a sync that is asked for an approval halfway still
 // archives the accounts before.
 
-export type CallError = BankCallError | StatementParseError;
+export type CallError =
+  | BankCallError
+  | BankUnreachableError
+  | StatementParseError;
 
 // What to do when the bank asks for an approval: a sync gives up at once (it
 // has nobody to approve), a login waits for David's pushTAN approval.
@@ -45,6 +52,9 @@ export type Stop =
       readonly request: string;
       readonly answers: ReadonlyArray<BankAnswer>;
     }
+  // A request that failed after it may have reached the bank: the bank may
+  // have served it, or refused the PIN, without Kontor learning which.
+  | { readonly _tag: 'Unclear'; readonly message: string }
   | { readonly _tag: 'Failed'; readonly message: string };
 
 export type PassResult = {
@@ -217,7 +227,10 @@ const fetchAccount = (
         Effect.succeed({
           data: undefined,
           answers: [],
-          stop: { _tag: 'Failed', message: error.message },
+          stop: {
+            _tag: error._tag === 'BankCallError' ? 'Unclear' : 'Failed',
+            message: error.message,
+          },
         }),
     ),
   );

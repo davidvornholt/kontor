@@ -28,7 +28,8 @@ export const syncKind = pgEnum('sync_kind', ['sync', 'login']);
 // because a new approval is needed. approval_required: the bank asked for a
 // pushTAN approval the run could not give. bank_rejected: the bank refused
 // the dialog (a 9xxx answer, such as a wrong PIN). error: the run failed
-// before the bank answered, such as a network error.
+// without a clear answer from the bank, such as a network error or a reply
+// Kontor could not read.
 export const syncOutcome = pgEnum('sync_outcome', [
   'ok',
   'skipped',
@@ -40,13 +41,16 @@ export const syncOutcome = pgEnum('sync_outcome', [
 // approved: David completed a pushTAN approval during `kontor login`.
 // confirmed: `kontor login` reached the bank without being asked for one.
 // sca_requested: the bank asked for an approval that nobody gave.
-// bank_rejected: the bank refused a dialog. The last two stop automatic
-// syncs until the next login.
+// bank_rejected: the bank refused a dialog. outcome_unclear: a request's
+// reply was lost or unreadable, so Kontor does not know whether the bank
+// took it or refused the PIN. The last three stop automatic syncs until the
+// next login.
 export const approvalEventKind = pgEnum('approval_event_kind', [
   'approved',
   'confirmed',
   'sca_requested',
   'bank_rejected',
+  'outcome_unclear',
 ]);
 
 const createdAt = (name: string) =>
@@ -70,6 +74,15 @@ export const syncRun = pgTable(
   },
   (table) => [index('sync_run_finished_at_idx').on(table.finishedAt)],
 );
+
+// A sync about to contact the bank, committed before its first request. The
+// run's sync_run row, with the same id, follows in its final transaction. A
+// contact without one belongs to a run that died or could not record how
+// the bank answered, and stops automatic syncs until the next login.
+export const bankContact = pgTable('bank_contact', {
+  id: uuid('id').primaryKey(),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+});
 
 export const approvalEvent = pgTable(
   'approval_event',

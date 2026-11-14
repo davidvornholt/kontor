@@ -4,6 +4,7 @@ import { Settings } from '../../shared/settings';
 import {
   readBankConnection,
   readLastBookings,
+  recordBankContact,
   type SyncOutcome,
   writeRun,
 } from './archive-writes';
@@ -25,13 +26,17 @@ import {
 // PINs lock online banking). FinTS leaves it to the bank when to ask for a
 // new approval, so a dialog the sync opens can still make the bank send a
 // pushTAN request before Kontor's 90-day count expects one. Kontor then
-// records the request and stops syncing until the next login.
+// records the request and stops syncing until the next login. It does the
+// same when it cannot tell how the bank answered: when a reply is lost or
+// unreadable, or the run dies before it records the answer.
 
 const reasonText: Record<string, string> = {
   'never-approved': 'nobody has run kontor login yet',
   expired: 'the last pushTAN approval has run out',
   'bank-asked': 'the bank asked for a new pushTAN approval',
   'bank-rejected': 'the bank refused the last attempt',
+  'outcome-unclear':
+    'an earlier sync did not learn what the bank made of its request, which may have carried a wrong PIN; check the PIN first',
 };
 
 // A run that never reached the bank.
@@ -110,6 +115,7 @@ export const runSync = Effect.fn('runSync')(function* () {
     });
   }
   const lastBookings = yield* readLastBookings();
+  yield* recordBankContact(id, yield* nowIso);
   const pass = yield* fetchAccounts(
     session,
     standardWindow(yield* today, lastBookings),

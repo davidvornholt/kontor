@@ -12,8 +12,10 @@ import {
 import { toFintsDate } from '../../shared/dates';
 import type { BankCredentials } from './credentials';
 import {
-  BankCallError,
+  type BankCallError,
   BankSetupError,
+  type BankUnreachableError,
+  callFailure,
   StatementParseError,
 } from './errors/errors';
 
@@ -122,12 +124,12 @@ const call = <A>(
   run: () => Promise<A>,
 ): Effect.Effect<
   { readonly value: A; readonly captured: Captured },
-  BankCallError
+  BankCallError | BankUnreachableError
 > =>
   Effect.tryPromise({
     try: () => withCapturedConsole(run),
     catch: (cause) =>
-      new BankCallError({ message: `${label} failed: ${errorText(cause)}` }),
+      callFailure(`${label} failed: ${errorText(cause)}`, cause),
   });
 
 const answersOf = (response: ClientResponse): ReadonlyArray<BankAnswer> =>

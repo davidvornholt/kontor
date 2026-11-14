@@ -10,6 +10,7 @@ import {
   type Dialog,
   findSegment,
   type LoggedMessage,
+  type LostReplies,
   nextId,
   type SimulatedBankOptions,
   textFor,
@@ -201,6 +202,17 @@ const controlsFor = (state: BankState) => ({
   failStatusRequests: (fail: boolean) => {
     state.failStatusRequests = fail;
   },
+  // The bank handles every message, counting a wrong PIN as usual, and then
+  // its reply is garbled or never sent, as when a connection drops. Turning
+  // it off answers the withheld requests with a garbled reply.
+  loseReplies: (mode: LostReplies) => {
+    state.lostReplies = mode;
+    if (mode === 'none') {
+      for (const release of state.withheld.splice(0)) {
+        release();
+      }
+    }
+  },
   // Forget the last approval, as when the bank's own period runs out before
   // Kontor expects it to.
   expireApproval: () => {
@@ -233,7 +245,20 @@ export const startSimulatedBank = (options: SimulatedBankOptions) => {
       if (state.failStatusRequests && tanProcessOf(message) === 'S') {
         return new Response('Service Unavailable', { status: 503 });
       }
-      return new Response(encodeBody(respond(state, message)), {
+      const reply = respond(state, message);
+      const garbled = () =>
+        new Response(encodeBody("HNHBK:1:3+garbled'"), {
+          headers: { 'content-type': 'text/plain' },
+        });
+      if (state.lostReplies === 'garbled') {
+        return garbled();
+      }
+      if (state.lostReplies === 'withheld') {
+        return new Promise<Response>((resolve) => {
+          state.withheld.push(() => resolve(garbled()));
+        });
+      }
+      return new Response(encodeBody(reply), {
         headers: { 'content-type': 'text/plain' },
       });
     },
