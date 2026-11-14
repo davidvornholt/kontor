@@ -114,6 +114,32 @@ index 0022e5d3a5007fb6f960912a71d000df8d366934..b2be8aeb779b0b44b85ed7ae386a4a83
              rawPortions.push(...nextResponseMessage
                  .findAllSegments(PARTED.Id)
                  .map((segment) => segment.rawData));
+diff --git a/dist/httpClient.js b/dist/httpClient.js
+index 0d87f59aa8a0cec564a8d062d7c0327701e00192..43fa2fdd493daf30e1c9ffda23e391bcc90aac9f 100644
+--- a/dist/httpClient.js
++++ b/dist/httpClient.js
+@@ -24,6 +24,9 @@ export class HttpClient {
+             method: 'POST',
+             headers: { 'Content-Type': 'text/plain' },
+             body: requestBuffer.toString('base64'),
++            // A redirect comes after the bank may have handled the message, so it is not
++            // followed: a failure on the way to its target would hide that.
++            redirect: 'manual',
+         });
+         if (response.ok) {
+             const responseBuffer = Buffer.from(await response.text(), 'base64');
+@@ -33,6 +36,11 @@ export class HttpClient {
+                 const responseMessage = Message.decode(responseText, customerOrderMessage.supportsPartedResponseSegments
+                     ? customerOrderMessage.orderResponseSegId
+                     : undefined);
++                // Every bank reply carries its verdict on the message (HIRMG). A reply without one,
++                // such as one cut off after its header, leaves that verdict unknown.
++                if (responseMessage.getBankAnswers().length === 0) {
++                    throw new Error('The bank reply carried no answer');
++                }
+                 if (this.debug) {
+                     console.log('Response Message:\n');
+                     if (this.debugRaw) {
 diff --git a/dist/interactions/initDialogInteraction.js b/dist/interactions/initDialogInteraction.js
 index fb1b0de93b76d1d60357678c89e28a8c332bba1c..70b52bfff23688e65b6156d990fded597a059bce 100644
 --- a/dist/interactions/initDialogInteraction.js

@@ -203,8 +203,8 @@ const controlsFor = (state: BankState) => ({
     state.failStatusRequests = fail;
   },
   // The bank handles every message, counting a wrong PIN as usual, and then
-  // its reply is garbled or never sent, as when a connection drops. Turning
-  // it off answers the withheld requests with a garbled reply.
+  // its reply goes wrong as LostReplies describes. Turning it off answers the
+  // withheld requests with a garbled reply.
   loseReplies: (mode: LostReplies) => {
     state.lostReplies = mode;
     if (mode === 'none') {
@@ -252,6 +252,19 @@ export const startSimulatedBank = (options: SimulatedBankOptions) => {
         });
       if (state.lostReplies === 'garbled') {
         return garbled();
+      }
+      if (state.lostReplies === 'truncated') {
+        return new Response(
+          encodeBody(reply.slice(0, reply.indexOf("'") + 1)),
+          {
+            headers: { 'content-type': 'text/plain' },
+          },
+        );
+      }
+      if (state.lostReplies === 'redirected') {
+        // Port 1 is closed wherever the tests run, so following the redirect
+        // fails as a refused connection.
+        return Response.redirect('http://127.0.0.1:1/', 307);
       }
       if (state.lostReplies === 'withheld') {
         return new Promise<Response>((resolve) => {

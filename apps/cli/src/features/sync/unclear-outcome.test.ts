@@ -109,6 +109,25 @@ describe('a sync whose bank contact ends without a clear answer', () => {
     timeoutMs,
   );
 
+  it.each(['truncated', 'redirected'] as const)(
+    'stops syncing after a %s reply',
+    async (mode) => {
+      await harness.writePin(wrongPin);
+      harness.bank.controls.loseReplies(mode);
+      const report = await harness.run(runSync());
+      harness.bank.controls.loseReplies('none');
+      expect(report.outcome).toBe('error');
+      expect(await nextSync()).toMatchObject(blocked);
+      expect(harness.bank.status().wrongPinsInARow).toBe(1);
+      expect(await status()).toMatchObject({
+        approvalNeeded: true,
+        reason: 'outcome-unclear',
+      });
+      expect(await login()).toBe('ok');
+    },
+    timeoutMs,
+  );
+
   it(
     'stops syncing after a run that died before it recorded the answer',
     async () => {
