@@ -7,11 +7,7 @@ import type {
   FetchedStatements,
   Reply,
 } from './bank-session';
-import type {
-  BankCallError,
-  BankUnreachableError,
-  StatementParseError,
-} from './errors/errors';
+import type { CallFailure, StatementParseError } from './errors/errors';
 import {
   type AccountRecord,
   accountRecord,
@@ -27,10 +23,7 @@ import {
 // it read so far, so a sync that is asked for an approval halfway still
 // archives the accounts before.
 
-export type CallError =
-  | BankCallError
-  | BankUnreachableError
-  | StatementParseError;
+export type CallError = CallFailure | StatementParseError;
 
 // What to do when the bank asks for an approval: a sync gives up at once (it
 // has nobody to approve), a login waits for David's pushTAN approval.

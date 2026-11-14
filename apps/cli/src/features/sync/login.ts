@@ -128,10 +128,12 @@ const waitForApproval =
   (session: BankSession, options: LoginOptions): Approver =>
   (reply, poll) =>
     pollForApproval(session, options)(reply, poll).pipe(
-      Effect.catchTag(['BankCallError', 'BankUnreachableError'], (error) =>
-        options
-          .say(`Checking the approval failed: ${error.message}`)
-          .pipe(Effect.as(reply)),
+      Effect.catchTag(
+        ['BankCallError', 'BankUnreachableError', 'BankReplyError'],
+        (error) =>
+          options
+            .say(`Checking the approval failed: ${error.message}`)
+            .pipe(Effect.as(reply)),
       ),
     );
 

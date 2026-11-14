@@ -12,9 +12,8 @@ import {
 import { toFintsDate } from '../../shared/dates';
 import type { BankCredentials } from './credentials';
 import {
-  type BankCallError,
   BankSetupError,
-  type BankUnreachableError,
+  type CallFailure,
   callFailure,
   StatementParseError,
 } from './errors/errors';
@@ -124,7 +123,7 @@ const call = <A>(
   run: () => Promise<A>,
 ): Effect.Effect<
   { readonly value: A; readonly captured: Captured },
-  BankCallError | BankUnreachableError
+  CallFailure
 > =>
   Effect.tryPromise({
     try: () => withCapturedConsole(run),

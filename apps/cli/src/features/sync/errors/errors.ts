@@ -22,9 +22,18 @@ export class BankUnreachableError extends Schema.TaggedError<BankUnreachableErro
   { message: Schema.String },
 ) {}
 
+// The bank answered a statement continuation without refusing it, so it
+// took the PIN, but the answer does not lead on: the same continuation mark
+// again, or more portions than Kontor follows.
+export class BankReplyError extends Schema.TaggedError<BankReplyError>()(
+  'BankReplyError',
+  { message: Schema.String },
+) {}
+
+export type CallFailure = BankCallError | BankUnreachableError | BankReplyError;
+
 // Errors Bun's fetch raises before it sends anything: the bank's address did
-// not resolve, or no connection to it could be opened. Any other failure may
-// come after the bank received the request.
+// not resolve, or no connection to it could be opened.
 const notSentCodes: ReadonlySet<unknown> = new Set([
   'ENOTFOUND',
   'EAI_AGAIN',
@@ -33,13 +42,27 @@ const notSentCodes: ReadonlySet<unknown> = new Set([
   'EHOSTUNREACH',
 ]);
 
-export const callFailure = (
-  message: string,
-  cause: unknown,
-): BankCallError | BankUnreachableError =>
-  cause instanceof Error && 'code' in cause && notSentCodes.has(cause.code)
-    ? new BankUnreachableError({ message })
-    : new BankCallError({ message });
+// What patches/lib-fints@1.5.3.patch throws for such a continuation. It does
+// so only after it decoded the bank's reply and found no 9xxx answer in it.
+const decodedReplyErrors = [
+  'Bank sent the same continuation mark again',
+  'Bank still had more to send after',
+];
+
+// Any other failure may come after the bank received the request, without
+// Kontor learning what the bank made of it.
+export const callFailure = (message: string, cause: unknown): CallFailure => {
+  if (!(cause instanceof Error)) {
+    return new BankCallError({ message });
+  }
+  if ('code' in cause && notSentCodes.has(cause.code)) {
+    return new BankUnreachableError({ message });
+  }
+  if (decodedReplyErrors.some((start) => cause.message.startsWith(start))) {
+    return new BankReplyError({ message });
+  }
+  return new BankCallError({ message });
+};
 
 // The bank sent statements lib-fints could not read.
 export class StatementParseError extends Schema.TaggedError<StatementParseError>()(
