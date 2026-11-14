@@ -39,6 +39,17 @@ export type Dialog = {
   forTanMedia: boolean;
 };
 
+// What happens to the bank's reply after it handled a message: it arrives;
+// it arrives garbled, so that it does not decode; it arrives cut off after
+// its header, so that it decodes without any answer; it is a redirect to an
+// address nothing listens on; or it never arrives.
+export type LostReplies =
+  | 'none'
+  | 'garbled'
+  | 'truncated'
+  | 'redirected'
+  | 'withheld';
+
 export type PendingApproval = {
   readonly dialogId: string;
   readonly kind: 'init' | 'order';
@@ -62,6 +73,8 @@ export type BankState = {
   rejectApprovals: boolean;
   statementsNeedApproval: boolean;
   failStatusRequests: boolean;
+  lostReplies: LostReplies;
+  readonly withheld: Array<() => void>;
   tanMedia: ReadonlyArray<SimulatedTanMedium>;
   readonly dialogs: Map<string, Dialog>;
   readonly pending: Map<string, PendingApproval>;
@@ -89,6 +102,8 @@ export const createBankState = (options: SimulatedBankOptions): BankState => ({
   rejectApprovals: false,
   statementsNeedApproval: false,
   failStatusRequests: false,
+  lostReplies: 'none',
+  withheld: [],
   tanMedia: defaultTanMedia,
   dialogs: new Map(),
   pending: new Map(),

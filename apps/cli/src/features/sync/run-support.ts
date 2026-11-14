@@ -85,8 +85,9 @@ export const runReport = (options: {
   balancesAdded: options.summary.balancesAdded,
 });
 
-// How a pass that stopped early ends the run. A refusal or an approval
-// nobody gave blocks unattended syncs until the next login.
+// How a pass that stopped early ends the run. A refusal, an approval nobody
+// gave, or a request whose answer never arrived blocks unattended syncs
+// until the next login.
 export const stopOutcome = (
   stop: Stop,
   at: string,
@@ -97,6 +98,13 @@ export const stopOutcome = (
 } => {
   if (stop._tag === 'Failed') {
     return { outcome: 'error', message: stop.message, events: [] };
+  }
+  if (stop._tag === 'Unclear') {
+    return {
+      outcome: 'error',
+      message: `${stop.message}. Kontor does not know what the bank made of the request, so it stops syncing: if the PIN was wrong, the bank counted it, and three wrong PINs lock online banking. Check the PIN, then run kontor login.`,
+      events: [{ kind: 'outcome_unclear', at, detail: stop.message }],
+    };
   }
   const detail = `${stop.request}: ${describeAnswers(stop.answers)}`;
   if (stop._tag === 'ApprovalNotGiven') {

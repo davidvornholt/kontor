@@ -11,8 +11,9 @@ import type {
   TransactionRecord,
 } from './mapping';
 
-// Everything a sync or login run writes, in one transaction at its end: the
-// run, what it read, the approval events it saw, and the bank connection
+// What a sync or login run writes. A sync first records its bank contact on
+// its own, then everything else goes in one transaction at the run's end:
+// the run, what it read, the approval events it saw, and the bank connection
 // state. The archive tables are append-only; an overlapping fetch adds only
 // what is new because every insert skips rows that exist.
 
@@ -27,7 +28,8 @@ export type ApprovalEventKind =
   | 'approved'
   | 'confirmed'
   | 'sca_requested'
-  | 'bank_rejected';
+  | 'bank_rejected'
+  | 'outcome_unclear';
 
 export type ApprovalEventRecord = {
   readonly kind: ApprovalEventKind;
@@ -96,6 +98,17 @@ export const readLastBookings = Effect.fn('readLastBookings')(function* () {
     group by account.iban
   `;
   return new Map(rows.map((row) => [row.iban, row.lastBooking]));
+});
+
+// Committed before a sync's first bank request, so a run that dies before
+// its final transaction still stops the next sync; see bank_contact in the
+// schema.
+export const recordBankContact = Effect.fn('recordBankContact')(function* (
+  id: string,
+  startedAt: string,
+) {
+  const sql = yield* SqlClient;
+  yield* sql`insert into bank_contact ${sql.insert({ id, startedAt })}`;
 });
 
 const insertChunk = 500;

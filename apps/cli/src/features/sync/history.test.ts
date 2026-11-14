@@ -163,6 +163,11 @@ describe('a continuation the bank does not finish', () => {
       // The order and one continuation, and nothing after that.
       expect(statementRequests).toHaveLength(2);
       expect(sent.at(-1)).toBe(statementRequests[1]);
+      // The bank answered without refusing, so it took the PIN, and the
+      // next sync may go ahead.
+      expect(
+        await harness.run(currentApprovalStatus(), 'kontor_reader'),
+      ).toMatchObject({ approvalNeeded: false, lastSyncOutcome: 'error' });
     },
     timeoutMs,
   );
