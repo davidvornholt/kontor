@@ -31,6 +31,8 @@ const dayMillis = 24 * 60 * 60 * 1000;
 export type Harness = {
   readonly bank: SimulatedBank;
   readonly database: TestDatabase;
+  // The settings every run gets, for tests that start Kontor processes.
+  readonly settings: Settings['Service'];
   readonly today: () => string;
   // Moves both clocks forward.
   readonly travel: (days: number) => void;
@@ -99,6 +101,7 @@ export const startHarness = async (
   return {
     bank,
     database,
+    settings,
     today: () => bankToday(now().getTime()),
     travel: (days) => {
       offset += days * dayMillis;

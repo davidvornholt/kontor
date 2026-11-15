@@ -9,6 +9,7 @@ import {
   type SyncOutcome,
   writeRun,
 } from './archive-writes';
+import { withBankLock } from './bank-lock';
 import {
   type BankAnswer,
   type BankSession,
@@ -299,7 +300,7 @@ const loginWindow =
     };
   };
 
-export const runLogin = Effect.fn('runLogin')(function* (
+const loginHoldingBankLock = Effect.fn('loginHoldingBankLock')(function* (
   options: LoginOptions,
 ) {
   const settings = yield* Settings;
@@ -385,3 +386,13 @@ export const runLogin = Effect.fn('runLogin')(function* (
     summary,
   });
 });
+
+// Stops at once while a sync talks to the bank, as kontor-login on prod-1 does.
+export const runLogin = (options: LoginOptions) =>
+  withBankLock(
+    () => loginHoldingBankLock(options),
+    new LoginRefusedError({
+      message:
+        'A sync or another kontor login is talking to the bank. Try again in a minute.',
+    }),
+  );
