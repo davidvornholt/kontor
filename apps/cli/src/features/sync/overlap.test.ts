@@ -187,9 +187,11 @@ describe('runs that overlap', () => {
     },
     timeoutMs,
   );
+});
 
+describe('a sync whose lock session ends', () => {
   it(
-    'stops a sync that lost the lock before it recorded its bank contact',
+    'stops before the bank if it has not recorded its contact yet',
     async () => {
       const login = testLogin({ retryAfterRejection: true });
       expect((await harness.run(runLogin(login.options))).outcome).toBe('ok');
@@ -221,7 +223,7 @@ describe('runs that overlap', () => {
       } finally {
         await release();
       }
-      const second = syncs[1];
+      const [, second] = syncs;
       await Promise.all(syncs.map((sync) => sync.exited));
       await harness.writePin(simulatedPin);
       expect(harness.bank.status()).toMatchObject({
