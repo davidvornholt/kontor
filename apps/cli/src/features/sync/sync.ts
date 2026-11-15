@@ -8,6 +8,7 @@ import {
   type SyncOutcome,
   writeRun,
 } from './archive-writes';
+import { withBankLock } from './bank-lock';
 import { openSession } from './bank-session';
 import { readCredentials } from './credentials';
 import { fetchAccounts, giveUp } from './fetch';
@@ -28,7 +29,9 @@ import {
 // pushTAN request before Kontor's 90-day count expects one. Kontor then
 // records the request and stops syncing until the next login. It does the
 // same when it cannot tell how the bank answered: when a reply is lost or
-// unreadable, or the run dies before it records the answer.
+// unreadable, or the run dies before it records the answer. While another
+// sync or a login talks to the bank, it records a skipped run instead, as
+// the timer on prod-1 skips one while kontor-login runs.
 
 const reasonText: Record<string, string> = {
   'never-approved': 'nobody has run kontor login yet',
@@ -69,10 +72,11 @@ const recordWithoutBank = (options: {
     });
   });
 
-export const runSync = Effect.fn('runSync')(function* () {
+const syncHoldingBankLock = Effect.fn('syncHoldingBankLock')(function* (
+  id: string,
+  startedAt: string,
+) {
   const settings = yield* Settings;
-  const id = crypto.randomUUID();
-  const startedAt = yield* nowIso;
   const status = yield* currentApprovalStatus();
   if (status.approvalNeeded) {
     return yield* recordWithoutBank({
@@ -149,4 +153,19 @@ export const runSync = Effect.fn('runSync')(function* () {
     accounts: pass.accounts,
     summary,
   });
+});
+
+export const runSync = Effect.fn('runSync')(function* () {
+  const id = crypto.randomUUID();
+  const startedAt = yield* nowIso;
+  return yield* withBankLock(
+    syncHoldingBankLock(id, startedAt),
+    recordWithoutBank({
+      id,
+      startedAt,
+      outcome: 'skipped',
+      message:
+        'Kontor did not contact the bank: another sync or kontor login is talking to it.',
+    }),
+  );
 });
