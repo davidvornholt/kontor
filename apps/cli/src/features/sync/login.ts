@@ -390,7 +390,7 @@ const loginHoldingBankLock = Effect.fn('loginHoldingBankLock')(function* (
 // Stops at once while a sync talks to the bank, as kontor-login on prod-1 does.
 export const runLogin = (options: LoginOptions) =>
   withBankLock(
-    loginHoldingBankLock(options),
+    () => loginHoldingBankLock(options),
     new LoginRefusedError({
       message:
         'A sync or another kontor login is talking to the bank. Try again in a minute.',

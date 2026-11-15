@@ -1,5 +1,6 @@
 import { Array as Arr, Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
+import type { OnLockSession } from './bank-lock';
 import type {
   BankAnswer,
   StoredBankingInformation,
@@ -102,13 +103,16 @@ export const readLastBookings = Effect.fn('readLastBookings')(function* () {
 
 // Committed before a sync's first bank request, so a run that dies before
 // its final transaction still stops the next sync; see bank_contact in the
-// schema.
+// schema. It goes through the bank lock's session; see bank-lock.ts.
 export const recordBankContact = Effect.fn('recordBankContact')(function* (
   id: string,
   startedAt: string,
+  onLockSession: OnLockSession,
 ) {
   const sql = yield* SqlClient;
-  yield* sql`insert into bank_contact ${sql.insert({ id, startedAt })}`;
+  yield* onLockSession(
+    sql`insert into bank_contact ${sql.insert({ id, startedAt })}`,
+  );
 });
 
 const insertChunk = 500;

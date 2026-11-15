@@ -74,6 +74,9 @@ const waitingForLock = async (): Promise<number> => {
   return result.rows[0]?.n ?? 0;
 };
 
+const advisoryHere =
+  "locktype = 'advisory' and database = (select oid from pg_database where datname = current_database())";
+
 const until = async (
   done: () => Promise<boolean>,
   deadline = Date.now() + 10_000,
@@ -181,6 +184,53 @@ describe('runs that overlap', () => {
       expect(
         reports.map((report: RunReport) => report.outcome).toSorted(),
       ).toEqual(['bank_rejected', 'skipped', 'skipped']);
+    },
+    timeoutMs,
+  );
+
+  it(
+    'stops a sync that lost the lock before it recorded its bank contact',
+    async () => {
+      const login = testLogin({ retryAfterRejection: true });
+      expect((await harness.run(runLogin(login.options))).outcome).toBe('ok');
+      await harness.writePin(wrongPin);
+      const release = await holdBankContacts();
+      const syncs = [syncProcess()];
+      try {
+        await until(async () => (await waitingForLock()) === 1);
+        // The lock's session dies, as when PostgreSQL ends one connection,
+        // while the sync is past its status check.
+        const advisoryLocks = async () => {
+          const result = await pool.query<{ readonly n: number }>(
+            `select count(*)::int as n from pg_locks where ${advisoryHere}`,
+          );
+          return result.rows[0]?.n ?? 0;
+        };
+        await pool.query(
+          `select pg_terminate_backend(pid) from pg_locks where ${advisoryHere} and granted`,
+        );
+        await until(async () => (await advisoryLocks()) === 0);
+        syncs.push(syncProcess());
+        // Each sync either waits to record its bank contact or has ended.
+        await until(
+          async () =>
+            (await waitingForLock()) +
+              syncs.filter((sync) => sync.exitCode !== null).length ===
+            syncs.length,
+        );
+      } finally {
+        await release();
+      }
+      const second = syncs[1];
+      await Promise.all(syncs.map((sync) => sync.exited));
+      await harness.writePin(simulatedPin);
+      expect(harness.bank.status()).toMatchObject({
+        wrongPinsInARow: 1,
+        locked: false,
+      });
+      expect(
+        JSON.parse(await new Response(second?.stdout).text()).outcome,
+      ).toBe('bank_rejected');
     },
     timeoutMs,
   );

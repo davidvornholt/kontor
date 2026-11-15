@@ -8,7 +8,7 @@ import {
   type SyncOutcome,
   writeRun,
 } from './archive-writes';
-import { withBankLock } from './bank-lock';
+import { type OnLockSession, withBankLock } from './bank-lock';
 import { openSession } from './bank-session';
 import { readCredentials } from './credentials';
 import { fetchAccounts, giveUp } from './fetch';
@@ -75,6 +75,7 @@ const recordWithoutBank = (options: {
 const syncHoldingBankLock = Effect.fn('syncHoldingBankLock')(function* (
   id: string,
   startedAt: string,
+  onLockSession: OnLockSession,
 ) {
   const settings = yield* Settings;
   const status = yield* currentApprovalStatus();
@@ -119,7 +120,7 @@ const syncHoldingBankLock = Effect.fn('syncHoldingBankLock')(function* (
     });
   }
   const lastBookings = yield* readLastBookings();
-  yield* recordBankContact(id, yield* nowIso);
+  yield* recordBankContact(id, yield* nowIso, onLockSession);
   const pass = yield* fetchAccounts(
     session,
     standardWindow(yield* today, lastBookings),
@@ -159,7 +160,7 @@ export const runSync = Effect.fn('runSync')(function* () {
   const id = crypto.randomUUID();
   const startedAt = yield* nowIso;
   return yield* withBankLock(
-    syncHoldingBankLock(id, startedAt),
+    (onLockSession) => syncHoldingBankLock(id, startedAt, onLockSession),
     recordWithoutBank({
       id,
       startedAt,
