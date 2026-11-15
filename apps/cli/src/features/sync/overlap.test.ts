@@ -9,11 +9,6 @@ import { runLogin } from './login';
 import type { RunReport } from './run-support';
 import { runSync } from './sync';
 
-// Syncs and logins that run at the same time. Each one decides from the
-// archive whether it may contact the bank, so without one exclusive step for
-// that decision and the bank contact, overlapping runs with a wrong PIN all
-// decide yes and each send it: three wrong PINs lock online banking.
-
 const timeoutMs = 60_000;
 
 let harness: Harness;
@@ -38,7 +33,6 @@ const syncProcess = () => {
   const { bank } = harness.settings;
   return Bun.spawn(['bun', `${import.meta.dir}/../../app/cli.ts`, 'sync'], {
     cwd: '/tmp',
-    // Environment variable names, as podman passes them.
     env: Object.fromEntries([
       ['PATH', Bun.env.PATH ?? ''],
       ['DATABASE_URL', asRole(harness.database.url, 'kontor_sync')],
