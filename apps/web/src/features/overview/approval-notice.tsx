@@ -2,19 +2,19 @@ import type { ApprovalReason, ApprovalStatus } from '@kontor/archive/approval';
 import { TriangleAlert } from 'lucide-react';
 import { formatMoment } from '@/shared/format';
 
-// Why syncs stopped, in the words David acts on. Only a new login on the
-// command line (`kontor login`) starts them again.
+// Why syncs stopped, in the words David acts on. Only a new login on prod-1
+// starts them again; the agent door on his workstation can't log in.
 const pausedBecause: Partial<Record<ApprovalReason, string>> = {
   'never-approved':
-    'Kontor has not been approved at the bank yet. Syncs start after the first `kontor login`.',
+    'Kontor has not been approved at the bank yet. Syncs start after the first `sudo kontor-login` on prod-1.',
   expired:
-    'The pushTAN approval has run out. Syncs are paused until the next `kontor login`.',
+    'The pushTAN approval has run out. Syncs are paused until the next `sudo kontor-login` on prod-1.',
   'bank-asked':
-    'The bank asked for a new pushTAN approval. Syncs are paused until the next `kontor login`.',
+    'The bank asked for a new pushTAN approval. Syncs are paused until the next `sudo kontor-login` on prod-1.',
   'bank-rejected':
-    'The bank refused the last login. Syncs are paused; check the PIN before the next `kontor login`.',
+    'The bank refused the last login. Syncs are paused; check the PIN before the next `sudo kontor-login` on prod-1.',
   'outcome-unclear':
-    'A sync ended without learning how the bank answered. Syncs are paused until the next `kontor login`.',
+    'A sync ended without learning how the bank answered. Syncs are paused until the next `sudo kontor-login` on prod-1.',
 };
 
 const Command = ({ text }: { readonly text: string }) => {
