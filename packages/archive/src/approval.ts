@@ -12,6 +12,22 @@ import { SqlClient } from 'effect/sql/SqlClient';
 
 const dayMillis = Duration.toMillis(Duration.days(1));
 
+const defaultApprovalValidityDays = 90;
+
+// Banks ask for a new approval after 180 days at the latest.
+const maxApprovalValidityDays = 180;
+
+// KONTOR_APPROVAL_VALIDITY_DAYS as configured: the default when unset, and
+// undefined when it is not a whole number of days from 1 to 180.
+export const approvalValidityDaysFrom = (
+  text: string | undefined,
+): number | undefined => {
+  const days = text === undefined ? defaultApprovalValidityDays : Number(text);
+  return Number.isInteger(days) && days >= 1 && days <= maxApprovalValidityDays
+    ? days
+    : undefined;
+};
+
 type BlockKind = 'sca_requested' | 'bank_rejected' | 'outcome_unclear';
 
 export type ApprovalFacts = {

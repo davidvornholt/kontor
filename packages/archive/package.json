@@ -8,17 +8,21 @@
     "./dates": "./src/dates.ts",
     "./filter": "./src/filter.ts",
     "./money": "./src/money.ts",
-    "./queries": "./src/queries.ts"
+    "./purchases": "./src/purchases.ts",
+    "./queries": "./src/queries.ts",
+    "./testing": "./src/testing/synthetic-archive.ts"
   },
   "scripts": {
     "check-types": "tsc --noEmit",
     "test": "bun test"
   },
   "dependencies": {
+    "@kontor/db": "workspace:*",
     "effect": "^4.1.1"
   },
   "devDependencies": {
     "@davidvornholt/typescript-config": "workspace:*",
+    "@effect/sql-pg": "^4.1.1",
     "@types/bun": "^1.4.4",
     "typescript": "7.0.2"
   }
