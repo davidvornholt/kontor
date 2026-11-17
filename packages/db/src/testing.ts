@@ -46,12 +46,38 @@ export type TestDatabase = {
   readonly drop: () => Promise<void>;
 };
 
+// Roles belong to the whole cluster, and test files in different packages
+// migrate at the same time. On a fresh cluster, as in CI, two migrations can
+// both find a role missing and both create it, so the loser fails. Creating
+// the roles here first, tolerating a concurrent creation, leaves the
+// migration nothing to create.
+const ensureArchiveRoles = async (
+  admin: ReturnType<typeof createPool>,
+): Promise<void> => {
+  await admin.query(`
+    do $$
+    begin
+      begin
+        create role kontor_sync nologin;
+      exception
+        when duplicate_object or unique_violation then null;
+      end;
+      begin
+        create role kontor_reader nologin;
+      exception
+        when duplicate_object or unique_violation then null;
+      end;
+    end
+    $$`);
+};
+
 export const createTestDatabase = async (
   prefix: string,
 ): Promise<TestDatabase> => {
   const adminUrl = testDatabaseUrl();
   const admin = createPool(adminUrl);
   const name = `${prefix}_${crypto.randomUUID().replaceAll('-', '')}`;
+  await ensureArchiveRoles(admin);
   await admin.query(`create database "${name}"`);
   const target = new URL(adminUrl);
   target.pathname = `/${name}`;
