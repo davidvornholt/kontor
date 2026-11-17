@@ -65,6 +65,8 @@ describe('Amazon purchases', () => {
         remittance: 'Amazon Prime Mitgliedschaft',
       }),
     ]);
+    expect(amazon.moreOrders).toBe(false);
+    expect(amazon.moreWithoutOrder).toBe(false);
   });
 
   it('keeps an order whose refund alone falls in the window, with all its bookings', async () => {
@@ -81,6 +83,22 @@ describe('Amazon purchases', () => {
     expect(amazon.withoutOrder).toEqual([]);
   });
 
+  it('says when the period holds more orders or bookings than the limit', async () => {
+    const amazon = await asReader(
+      listAmazonPurchases({
+        from: addDays(today, -90),
+        to: undefined,
+        limit: 0,
+      }),
+    );
+    expect(amazon).toEqual({
+      orders: [],
+      moreOrders: true,
+      withoutOrder: [],
+      moreWithoutOrder: true,
+    });
+  });
+
   it('finds nothing before the first booking', async () => {
     const amazon = await asReader(
       listAmazonPurchases({
@@ -89,7 +107,12 @@ describe('Amazon purchases', () => {
         limit: 50,
       }),
     );
-    expect(amazon).toEqual({ orders: [], withoutOrder: [] });
+    expect(amazon).toEqual({
+      orders: [],
+      moreOrders: false,
+      withoutOrder: [],
+      moreWithoutOrder: false,
+    });
   });
 });
 
@@ -102,8 +125,9 @@ describe('PayPal purchases', () => {
         limit: 50,
       }),
     );
+    expect(paypal.more).toBe(false);
     expect(
-      paypal.map(({ amount, merchant, reference }) => ({
+      paypal.bookings.map(({ amount, merchant, reference }) => ({
         amount,
         merchant,
         reference,
@@ -114,7 +138,7 @@ describe('PayPal purchases', () => {
     ]);
   });
 
-  it('honours the limit', async () => {
+  it('says when the period holds more than the limit', async () => {
     const paypal = await asReader(
       listPaypalPurchases({
         from: addDays(today, -90),
@@ -122,6 +146,7 @@ describe('PayPal purchases', () => {
         limit: 1,
       }),
     );
-    expect(paypal).toHaveLength(1);
+    expect(paypal.bookings).toHaveLength(1);
+    expect(paypal.more).toBe(true);
   });
 });

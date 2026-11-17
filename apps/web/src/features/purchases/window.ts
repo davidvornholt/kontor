@@ -10,7 +10,7 @@ export const windows = [
 ] as const;
 
 const defaultDays = 90;
-const purchaseLimit = 100;
+export const purchaseLimit = 100;
 
 export const windowDays = (params: SearchParams): number => {
   const days = Number(params.days);

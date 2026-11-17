@@ -24,6 +24,13 @@ export type PurchaseWindow = {
   readonly limit: number;
 };
 
+// Each list is read one row past the limit, so the caller can say that the
+// period holds more than it shows instead of dropping the rest silently.
+const upTo = <A>(rows: ReadonlyArray<A>, limit: number) => ({
+  rows: rows.slice(0, limit),
+  more: rows.length > limit,
+});
+
 const bookedIn = (
   sql: SqlClient,
   table: 't' | 'w',
@@ -79,7 +86,8 @@ export const listAmazonPurchases = Effect.fn('listAmazonPurchases')(function* (
   const sql = yield* SqlClient;
   const isAmazon = sql`concat_ws(' ', t.counterparty_name, t.remittance) ilike '%amazon%'`;
   const orderNumber = sql`substring(t.remittance from ${amazonOrderPattern})`;
-  const orders = yield* sql<OrderRow>`
+  const orders = upTo(
+    yield* sql<OrderRow>`
     select ${orderNumber} as order_number, t.currency,
       min(t.booking_date)::text as first_booking,
       max(t.booking_date)::text as last_booking,
@@ -96,9 +104,11 @@ export const listAmazonPurchases = Effect.fn('listAmazonPurchases')(function* (
     )
     group by 1, 2
     order by max(t.booking_date) desc, 1
-    limit ${window.limit}
-  `;
-  const numbers = orders.map((order) => order.orderNumber);
+    limit ${window.limit + 1}
+  `,
+    window.limit,
+  );
+  const numbers = orders.rows.map((order) => order.orderNumber);
   const bookings =
     numbers.length === 0
       ? []
@@ -111,7 +121,8 @@ export const listAmazonPurchases = Effect.fn('listAmazonPurchases')(function* (
           where ${isAmazon} and ${orderNumber} in ${sql.in(numbers)}
           order by t.booking_date, t.id
         `;
-  const withoutOrder = yield* sql<PurchaseBookingRow>`
+  const withoutOrder = upTo(
+    yield* sql<PurchaseBookingRow>`
     select t.id::text as id, t.booking_date::text as booking_date,
       t.amount_cents::text as amount_cents, t.currency,
       t.counterparty_name, t.remittance, null as order_number,
@@ -119,10 +130,12 @@ export const listAmazonPurchases = Effect.fn('listAmazonPurchases')(function* (
     from bank_transaction t
     where ${isAmazon} and ${orderNumber} is null and ${bookedIn(sql, 't', window)}
     order by t.booking_date desc, t.id desc
-    limit ${window.limit}
-  `;
+    limit ${window.limit + 1}
+  `,
+    window.limit,
+  );
   return {
-    orders: orders.map((order) => ({
+    orders: orders.rows.map((order) => ({
       orderNumber: order.orderNumber,
       currency: order.currency,
       firstBookingDate: order.firstBooking,
@@ -139,7 +152,9 @@ export const listAmazonPurchases = Effect.fn('listAmazonPurchases')(function* (
         )
         .map(bookingOf),
     })),
-    withoutOrder: withoutOrder.map(bookingOf),
+    moreOrders: orders.more,
+    withoutOrder: withoutOrder.rows.map(bookingOf),
+    moreWithoutOrder: withoutOrder.more,
   };
 });
 
@@ -159,11 +174,15 @@ export const listPaypalPurchases = Effect.fn('listPaypalPurchases')(function* (
     where concat_ws(' ', t.counterparty_name, t.remittance) ilike '%paypal%'
       and ${bookedIn(sql, 't', window)}
     order by t.booking_date desc, t.id desc
-    limit ${window.limit}
+    limit ${window.limit + 1}
   `;
-  return rows.map((row) => ({
-    ...bookingOf(row),
-    merchant: row.merchant === '' ? null : row.merchant,
-    reference: row.reference,
-  }));
+  const { rows: shown, more } = upTo(rows, window.limit);
+  return {
+    bookings: shown.map((row) => ({
+      ...bookingOf(row),
+      merchant: row.merchant === '' ? null : row.merchant,
+      reference: row.reference,
+    })),
+    more,
+  };
 });

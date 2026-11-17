@@ -13,6 +13,7 @@ import { Amount } from '@/shared/ui/amount';
 import { BookingList } from '@/shared/ui/booking-list';
 import { EmptyLine, Statement } from '@/shared/ui/statement';
 import type { SearchParams } from '../bookings/search';
+import { MoreInSearch } from './more-in-search';
 import { purchaseWindow, windowDays, windows } from './window';
 
 // What an Amazon or PayPal booking paid for, as far as the booking says: the
@@ -116,6 +117,9 @@ export const Purchases = async ({
             ))}
           </ul>
         )}
+        {amazon.moreOrders ? (
+          <MoreInSearch text="amazon" from={window.from} />
+        ) : null}
       </Statement>
       {amazon.withoutOrder.length === 0 ? null : (
         <Statement title="Amazon, no order number">
@@ -124,14 +128,17 @@ export const Purchases = async ({
             These bookings name no order, as with subscriptions. Search the mail
             from Amazon around their dates for the amount.
           </MailHint>
+          {amazon.moreWithoutOrder ? (
+            <MoreInSearch text="amazon" from={window.from} />
+          ) : null}
         </Statement>
       )}
       <Statement title="PayPal">
-        {paypal.length === 0 ? (
+        {paypal.bookings.length === 0 ? (
           <EmptyLine>No PayPal booking in this period.</EmptyLine>
         ) : (
           <ul className="divide-y divide-rule">
-            {paypal.map((booking) => (
+            {paypal.bookings.map((booking) => (
               <li key={booking.id} className="flex flex-col gap-1 py-1">
                 <BookingList bookings={[booking]} />
                 <MailHint>
@@ -167,6 +174,7 @@ export const Purchases = async ({
             ))}
           </ul>
         )}
+        {paypal.more ? <MoreInSearch text="paypal" from={window.from} /> : null}
       </Statement>
     </>
   );
