@@ -1,0 +1,109 @@
+/* biome-ignore lint/nursery/useLayeredStyles: Tailwind declares its own cascade layers. */
+@import "tailwindcss";
+
+/*
+ * Kontor reads like a bank statement printed at the counter: a steel-blue
+ * desk, the statement as a strip of paper with a torn edge, amounts and IBANs
+ * in the printer's monospace, and the sync time as an office stamp in violet
+ * stamp ink. Recursive carries all three voices on its MONO and CASL axes.
+ */
+
+@theme inline {
+  --color-desk: var(--desk);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-rule: var(--rule);
+  --color-credit: var(--credit);
+  --color-stamp: var(--stamp);
+  --color-alert: var(--alert);
+  --color-focus: var(--focus);
+  --font-sans: "Recursive Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Recursive Variable", ui-monospace, monospace;
+}
+
+@layer base {
+  :root {
+    --desk: oklch(0.93 0.018 235);
+    --paper: oklch(0.985 0.004 235);
+    --ink: oklch(0.27 0.045 262);
+    --ink-muted: oklch(0.46 0.03 255);
+    --rule: oklch(0.86 0.016 240);
+    --credit: oklch(0.47 0.11 162);
+    --stamp: oklch(0.49 0.17 300);
+    --alert: oklch(0.5 0.17 28);
+    --focus: oklch(0.49 0.17 300);
+    color-scheme: light;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --desk: oklch(0.2 0.025 255);
+      --paper: oklch(0.255 0.026 255);
+      --ink: oklch(0.93 0.012 240);
+      --ink-muted: oklch(0.75 0.02 245);
+      --rule: oklch(0.36 0.025 255);
+      --credit: oklch(0.8 0.12 162);
+      --stamp: oklch(0.79 0.12 300);
+      --alert: oklch(0.78 0.13 28);
+      --focus: oklch(0.79 0.12 300);
+      color-scheme: dark;
+    }
+  }
+
+  html {
+    font-variation-settings:
+      "MONO" 0,
+      "CASL" 0;
+  }
+
+  body {
+    min-block-size: 100dvh;
+    background: var(--desk);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+@utility printer {
+  /* The statement printer's voice: monospace with even figures. */
+  font-family: var(--font-mono);
+  font-variation-settings:
+    "MONO" 1,
+    "CASL" 0;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility casual {
+  /* Headings lean towards Recursive's handwritten Casual axis. */
+  font-variation-settings:
+    "MONO" 0,
+    "CASL" 0.6;
+}
+
+@utility torn-edge {
+  /* The top of a statement strip, torn off at the perforation. */
+  --tooth: 0.5rem;
+  mask:
+    radial-gradient(circle at 50% 0, transparent 0.25rem, black 0.27rem) top /
+    var(--tooth) var(--tooth) repeat-x,
+    linear-gradient(black, black) 0 var(--tooth) / 100%
+    calc(100% - var(--tooth)) no-repeat;
+}
+
+@utility stamp {
+  /* An office stamp: ink-coloured frame, set a little crooked. */
+  border: 2px solid var(--stamp);
+  color: var(--stamp);
+  rotate: -1.5deg;
+  font-variation-settings:
+    "MONO" 1,
+    "CASL" 0;
+}

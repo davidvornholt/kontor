@@ -6,6 +6,9 @@ apps:
   cli:
     # Local development database started by `just dev-db-start`.
     DATABASE_URL: postgresql://kontor:kontor@127.0.0.1:15435/kontor_dev
+  web:
+    # The browser suite creates its own database from this one.
+    DATABASE_URL: postgresql://kontor:kontor@127.0.0.1:15435/kontor_dev
 packages:
   db:
     DATABASE_URL: postgresql://kontor:kontor@127.0.0.1:15435/kontor_dev

@@ -74,6 +74,58 @@
           }
         }
       }
+    },
+    {
+      // Settings: the one place the web page reads its environment and its
+      // secret files.
+      "includes": ["apps/web/src/shared/settings.ts"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noNodejsModules": "off"
+          },
+          "style": {
+            "noProcessEnv": "off"
+          }
+        }
+      }
+    },
+    {
+      // Next.js, PostCSS and Playwright load these configurations through
+      // their default exports; Next.js's runs under Node before the app.
+      "includes": [
+        "apps/web/next.config.ts",
+        "apps/web/postcss.config.mjs",
+        "apps/web/playwright.config.ts"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noNodejsModules": "off"
+          },
+          "style": {
+            "noDefaultExport": "off",
+            "noProcessEnv": "off"
+          }
+        }
+      }
+    },
+    {
+      // Test support speaks GitHub's OAuth fields and the page's environment
+      // names, which are snake_case and SCREAMING_CASE by their definition.
+      "includes": [
+        "apps/web/a11y/server.ts",
+        "apps/web/src/shared/settings.test.ts",
+        "apps/web/src/testing/github-sign-in.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noProcessEnv": "off",
+            "useNamingConvention": "off"
+          }
+        }
+      }
     }
   ]
 }

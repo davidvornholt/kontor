@@ -1,4 +1,4 @@
-import { addDays } from '../../shared/dates';
+import { addDays } from '@kontor/archive/dates';
 import { checkCredentials, pollApproval } from './approvals';
 import type { SimulatedTanMedium } from './bank-parameters';
 import {

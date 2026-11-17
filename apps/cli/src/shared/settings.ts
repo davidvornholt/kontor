@@ -1,4 +1,5 @@
 import process from 'node:process';
+import { approvalValidityDaysFrom } from '@kontor/archive/approval';
 import { Context, Effect, Layer } from 'effect';
 import { SettingsError } from './errors/settings';
 
@@ -16,11 +17,6 @@ export type BankSettings = {
   readonly pinFile: string | undefined;
   readonly productIdFile: string | undefined;
 };
-
-export const defaultApprovalValidityDays = 90;
-
-// Banks ask for a new approval after 180 days at the latest.
-const maxApprovalValidityDays = 180;
 
 export class Settings extends Context.Service<
   Settings,
@@ -45,14 +41,10 @@ export class Settings extends Context.Service<
           message: 'DATABASE_URL is not set.',
         });
       }
-      const validity = read('KONTOR_APPROVAL_VALIDITY_DAYS');
-      const approvalValidityDays =
-        validity === undefined ? defaultApprovalValidityDays : Number(validity);
-      if (
-        !Number.isInteger(approvalValidityDays) ||
-        approvalValidityDays < 1 ||
-        approvalValidityDays > maxApprovalValidityDays
-      ) {
+      const approvalValidityDays = approvalValidityDaysFrom(
+        read('KONTOR_APPROVAL_VALIDITY_DAYS'),
+      );
+      if (approvalValidityDays === undefined) {
         return yield* new SettingsError({
           message:
             'KONTOR_APPROVAL_VALIDITY_DAYS must be a whole number of days from 1 to 180.',

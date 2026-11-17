@@ -3,6 +3,10 @@ node_modules/
 .turbo/
 dist/
 .next/
+# Next.js writes this on every build and typegen.
+next-env.d.ts
+test-results/
+playwright-report/
 *.log
 mise.local.toml
 mise.*.local.toml

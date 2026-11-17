@@ -3,8 +3,8 @@
  *
  * Migrations use a `pg` pool, because Drizzle's migrator runs on
  * node-postgres. Queries use the Effect SQL client, which speaks the Postgres
- * wire protocol itself and opens a pool of its own. A Kontor process is a
- * short CLI run, so both pools stay small.
+ * wire protocol itself and opens a pool of its own. Both pools stay small:
+ * CLI runs are short, and the web page has a single reader.
  *
  * Whoever creates a pool closes it: `pool.end()` for the `pg` pool, and the
  * scope the layer was built in for the Effect client.

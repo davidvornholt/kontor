@@ -1,0 +1,41 @@
+{
+  "name": "@kontor/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3100",
+    "build": "next build",
+    "start": "next start",
+    "check-types": "next typegen && tsc --noEmit",
+    "test": "bun test",
+    "test:a11y": "playwright test"
+  },
+  "dependencies": {
+    "@effect/sql-pg": "^4.1.1",
+    "@fontsource-variable/recursive": "5.3.0",
+    "@kontor/archive": "workspace:*",
+    "@kontor/db": "workspace:*",
+    "better-auth": "^1.7.18",
+    "effect": "^4.1.1",
+    "lucide-react": "^1.70.0",
+    "next": "16.4.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
+    "@davidvornholt/a11y-testing": "workspace:*",
+    "@davidvornholt/typescript-config": "workspace:*",
+    "@playwright/test": "1.65.0",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/bun": "^1.4.4",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "babel-plugin-react-compiler": "^1.0.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "7.0.2"
+  }
+}

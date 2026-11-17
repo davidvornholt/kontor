@@ -34,6 +34,16 @@ Agents reach Kontor only over a restricted SSH key on prod-1, whose forced comma
 
 The agent skill is in `apps/cli/skills/kontor`. Don't install it globally: Kontor is for life threads, never for code repositories. life's AGENTS.md points its threads to the skill in the z890's checkout, `~/dev/kontor/apps/cli/skills/kontor/SKILL.md`.
 
+## Web page
+
+`apps/web` is a Next.js page for quick checks from a phone or laptop: balances, recent bookings, a search over bookings, and purchase hints that name the Amazon order or PayPal merchant to look up in the order mails. It reads the archive as `kontor_reader` and has no form or action that writes, so nothing on it can change anything at the bank.
+
+Only one GitHub account can sign in: the one whose numeric ID is `KONTOR_WEB_GITHUB_ACCOUNT_ID`. Sessions live only in an encrypted cookie, signed with the secret in `KONTOR_WEB_AUTH_SECRET_FILE`, so the page keeps no session table and a restart signs no one out; rotating that secret signs everyone out. Of Better Auth's endpoints, the page serves only GitHub's callback, because the others would let a signed-in browser change its user.
+
+The container runs it with `kontor-web` (Next.js's standalone server under Bun) and needs `DATABASE_URL` for the reader, `KONTOR_WEB_URL`, `KONTOR_WEB_GITHUB_CLIENT_ID`, `KONTOR_WEB_GITHUB_CLIENT_SECRET_FILE`, `KONTOR_WEB_AUTH_SECRET_FILE` and `KONTOR_WEB_GITHUB_ACCOUNT_ID`, plus `PORT` and `HOSTNAME` for where it listens.
+
+To look at the page without GitHub, build it and run `bun a11y/server.ts` in `apps/web`: it serves a seeded synthetic archive on 127.0.0.1:3185 and leaves a signed-in browser session in `test-results/a11y-session.json` for Playwright.
+
 ## Development
 
 ```sh

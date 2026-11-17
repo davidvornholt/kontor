@@ -1,4 +1,4 @@
-import { addDays } from '../../shared/dates';
+import { addDays } from '@kontor/archive/dates';
 import { camtFormat } from './bank-parameters';
 import {
   camtDocument,

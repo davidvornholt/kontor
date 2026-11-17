@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { type ApprovalFacts, approvalStatus } from './approval-state';
+import { type ApprovalFacts, approvalStatus } from './approval';
 
 const day = 24 * 60 * 60 * 1000;
 const approvedAt = '2026-10-01T08:00:00.000Z';

@@ -1,5 +1,3 @@
-import { Effect } from 'effect';
-import { parseFilter, type RawFilter } from '../features/archive/filters';
 import {
   computeTotals,
   type Grouping,
@@ -7,7 +5,9 @@ import {
   listAccounts,
   listBalances,
   listTransactions,
-} from '../features/archive/queries';
+} from '@kontor/archive/queries';
+import { Effect } from 'effect';
+import { parseFilter, type RawFilter } from '../features/archive/filters';
 import { currentApprovalStatus } from '../shared/approval-state';
 import { defineCommand, flag, UsageError } from '../shared/command-line';
 import { type CommandEffect, json } from './command-support';

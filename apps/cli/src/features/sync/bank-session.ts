@@ -1,3 +1,4 @@
+import { toFintsDate } from '@kontor/archive/dates';
 import { Effect, Redacted } from 'effect';
 import {
   type AccountBalance,
@@ -9,7 +10,6 @@ import {
   type Statement,
   type UPD,
 } from 'lib-fints';
-import { toFintsDate } from '../../shared/dates';
 import type { BankCredentials } from './credentials';
 import {
   BankSetupError,

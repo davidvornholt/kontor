@@ -1,4 +1,4 @@
-import { addDays } from '../../shared/dates';
+import { addDays } from '@kontor/archive/dates';
 import type { SimulatedAccount, SimulatedTransaction } from './statements';
 
 // David's simulated accounts: a current account with CAMT statements and a

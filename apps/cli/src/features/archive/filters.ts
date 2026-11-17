@@ -1,25 +1,13 @@
+import { isIsoDate } from '@kontor/archive/dates';
+import { normalizeIban, type TransactionFilter } from '@kontor/archive/filter';
+import { parseAmount } from '@kontor/archive/money';
 import { Effect } from 'effect';
 import { UsageError } from '../../shared/command-line';
-import { isIsoDate } from '../../shared/dates';
-import { type ParsedAmount, parseAmount } from '../../shared/money';
 
 // The filters `transactions` and `totals` share, checked before any query
 // runs so a mistyped value is a usage error, not an empty result.
 
-export type Direction = 'in' | 'out';
-
-export type TransactionFilter = {
-  readonly account: string | undefined;
-  readonly from: string | undefined;
-  readonly to: string | undefined;
-  readonly text: string | undefined;
-  readonly counterparty: string | undefined;
-  readonly amount: ParsedAmount | undefined;
-  // Bounds on the amount's absolute value, in cents.
-  readonly minAmount: bigint | undefined;
-  readonly maxAmount: bigint | undefined;
-  readonly direction: Direction | undefined;
-};
+export type { TransactionFilter } from '@kontor/archive/filter';
 
 export type RawFilter = {
   readonly account: string | undefined;
@@ -32,9 +20,6 @@ export type RawFilter = {
   readonly maxAmount: string | undefined;
   readonly direction: string | undefined;
 };
-
-export const normalizeIban = (iban: string): string =>
-  iban.replaceAll(/\s/gu, '').toUpperCase();
 
 const nonEmpty = (value: string | undefined): string | undefined => {
   const trimmed = value?.trim();

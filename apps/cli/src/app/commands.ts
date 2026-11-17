@@ -1,4 +1,5 @@
 import process from 'node:process';
+import { isIsoDate } from '@kontor/archive/dates';
 import { createPool } from '@kontor/db/connections';
 import { migrateDatabase } from '@kontor/db/migrate';
 import { Duration, Effect, Result } from 'effect';
@@ -8,7 +9,6 @@ import { exemptionDays, overlapDays } from '../features/sync/run-support';
 import { runSync } from '../features/sync/sync';
 import { defineCommand, flag, UsageError } from '../shared/command-line';
 import { type Program, resolve } from '../shared/command-program';
-import { isIsoDate } from '../shared/dates';
 import { Settings, sshOriginalCommand } from '../shared/settings';
 import {
   type CommandEffect,
