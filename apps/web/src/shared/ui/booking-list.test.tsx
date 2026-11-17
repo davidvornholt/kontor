@@ -24,8 +24,10 @@ const archived = {
   customerReference: 'KREF-SYNTH-0001',
 };
 
+const remittanceClasses = /<span class="(?<classes>[^"]*)">Rechnung/u;
+
 const remittanceSpan = (markup: string) =>
-  markup.match(/<span class="([^"]*)">Rechnung/u)?.[1] ?? '';
+  remittanceClasses.exec(markup)?.groups?.classes ?? '';
 
 describe('BookingList', () => {
   it('shows the customer reference a search can match in the details', () => {
