@@ -28,6 +28,7 @@ type ArchivedBooking = {
   readonly creditorId: string | null;
   readonly bookingText: string | null;
   readonly bankReference: string | null;
+  readonly customerReference: string | null;
 };
 
 // A booking from the archive with everything the bank sent about it.
@@ -56,5 +57,6 @@ export const bookingLine = (booking: ArchivedBooking): BookingLine => ({
     ['Mandate', booking.mandateReference],
     ['Creditor ID', booking.creditorId],
     ['Bank ref.', booking.bankReference],
+    ['Customer ref.', booking.customerReference],
   ],
 });

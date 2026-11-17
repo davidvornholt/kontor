@@ -23,18 +23,25 @@ const Details = ({
   );
 };
 
+// A line that opens shortens its counterparty and remittance until it is
+// opened; a line that can't open shows them in full.
 const Line = ({ booking }: { readonly booking: BookingLine }) => {
+  const opens = booking.details !== undefined;
   const summary = (
     <>
       <span className="printer w-[6.5rem] shrink-0 pt-0.5 text-ink-muted text-xs sm:w-28 sm:text-sm">
         {formatDay(booking.bookingDate)}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">
+        <span
+          className={`block font-medium ${opens ? 'truncate group-open:whitespace-normal group-open:break-words' : 'break-words'}`}
+        >
           {booking.counterpartyName ?? 'No counterparty'}
         </span>
         {booking.remittance === null ? null : (
-          <span className="line-clamp-2 break-words text-ink-muted text-sm">
+          <span
+            className={`break-words text-ink-muted text-sm ${opens ? 'line-clamp-2 group-open:line-clamp-none' : ''}`}
+          >
             {booking.remittance}
           </span>
         )}
