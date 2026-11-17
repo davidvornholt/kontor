@@ -220,5 +220,7 @@ jobs:
           unit: kontor
           host: prod-1.vornholt.online
           known-host: prod-1.vornholt.online ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFkom7Y24gnBa9X+gUDBZvlCnXiuKTo87ROOtlMpgNH5
-          images: kontor@${{ needs.build.outputs.digest }}
+          images: |
+            kontor@${{ needs.build.outputs.digest }}
+            kontor-web@${{ needs.build.outputs.digest }}
           age-key: ${{ secrets.SOPS_AGE_KEY }}
