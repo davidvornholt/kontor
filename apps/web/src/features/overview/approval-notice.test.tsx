@@ -1,9 +1,9 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, it } from 'bun:test';
 import type { ApprovalReason } from '@kontor/archive/approval';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ApprovalNotice } from './approval-notice';
 
-const pausedReasons: readonly ApprovalReason[] = [
+const pausedReasons: ReadonlyArray<ApprovalReason> = [
   'never-approved',
   'expired',
   'bank-asked',
@@ -12,7 +12,7 @@ const pausedReasons: readonly ApprovalReason[] = [
 ];
 
 describe('ApprovalNotice', () => {
-  test.each(pausedReasons)(
+  it.each(pausedReasons)(
     'a %s pause names the login that starts syncs again',
     (reason) => {
       const markup = renderToStaticMarkup(
@@ -33,7 +33,7 @@ describe('ApprovalNotice', () => {
     },
   );
 
-  test('a sync that may continue shows no notice', () => {
+  it('a sync that may continue shows no notice', () => {
     const markup = renderToStaticMarkup(
       <ApprovalNotice
         status={{
