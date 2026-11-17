@@ -50,6 +50,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=prod-deps /app/apps/cli/node_modules ./apps/cli/node_modules
+COPY --from=prod-deps /app/packages/archive/node_modules ./packages/archive/node_modules
 COPY --from=prod-deps /app/packages/db/node_modules ./packages/db/node_modules
 COPY package.json ./package.json
 COPY apps/cli/package.json ./apps/cli/package.json
