@@ -1,12 +1,12 @@
 import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 import type { Fragment } from 'effect/sql/Statement';
-import { formatCents } from '../../shared/money';
-import { normalizeIban, type TransactionFilter } from './filters';
+import { normalizeIban, type TransactionFilter } from './filter';
+import { formatCents } from './money';
 
-// The read side of the archive, which is all the agent door reaches. Every
-// amount and total comes out of PostgreSQL as exact cents and is formatted
-// here, so nobody has to add numbers up from a listing.
+// The read side of the archive, which is all the agent door and the web
+// page reach. Every amount and total comes out of PostgreSQL as exact cents
+// and is formatted here, so nobody has to add numbers up from a listing.
 
 const isoTimestamp = (column: string) =>
   `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;

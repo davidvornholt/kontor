@@ -1,3 +1,4 @@
+import { bankToday } from '@kontor/archive/dates';
 import { pgClientLayer } from '@kontor/db/connections';
 import {
   type ArchiveRole,
@@ -7,7 +8,6 @@ import {
 } from '@kontor/db/testing';
 import { Clock, Effect, Layer } from 'effect';
 import type { SqlClient } from 'effect/sql/SqlClient';
-import { bankToday } from '../shared/dates';
 import { Settings } from '../shared/settings';
 import {
   simulatedAccounts,

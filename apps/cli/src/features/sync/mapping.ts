@@ -1,11 +1,11 @@
+import { bankDate } from '@kontor/archive/dates';
+import { centsFromNumber } from '@kontor/archive/money';
 import type {
   AccountBalance,
   BankAccount,
   Statement,
   Transaction,
 } from 'lib-fints';
-import { bankDate } from '../../shared/dates';
-import { centsFromNumber } from '../../shared/money';
 import type { StatementFormat } from './bank-session';
 import { fingerprintOf, withOccurrences } from './fingerprint';
 

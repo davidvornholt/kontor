@@ -1,4 +1,4 @@
-import { bankToday } from '../../shared/dates';
+import { bankToday } from '@kontor/archive/dates';
 import {
   type DecoupledTiming,
   defaultTanMedia,

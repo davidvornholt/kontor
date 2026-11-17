@@ -1,6 +1,6 @@
+import { approvalStatus, readApprovalFacts } from '@kontor/archive/approval';
+import { addDays, earliestDay } from '@kontor/archive/dates';
 import { Clock, Duration, Effect } from 'effect';
-import { approvalStatus, readApprovalFacts } from '../../shared/approval-state';
-import { addDays, earliestDay } from '../../shared/dates';
 import { Settings } from '../../shared/settings';
 import {
   type ApprovalEventRecord,

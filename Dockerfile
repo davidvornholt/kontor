@@ -13,6 +13,7 @@ COPY package.json bun.lock ./
 COPY patches ./patches
 COPY apps/cli/package.json ./apps/cli/package.json
 COPY packages/a11y-testing/package.json ./packages/a11y-testing/package.json
+COPY packages/archive/package.json ./packages/archive/package.json
 COPY packages/db/package.json ./packages/db/package.json
 COPY packages/typescript-config/package.json ./packages/typescript-config/package.json
 RUN bun install --frozen-lockfile --production
@@ -28,6 +29,8 @@ COPY --from=prod-deps /app/packages/db/node_modules ./packages/db/node_modules
 COPY package.json ./package.json
 COPY apps/cli/package.json ./apps/cli/package.json
 COPY apps/cli/src ./apps/cli/src
+COPY packages/archive/package.json ./packages/archive/package.json
+COPY packages/archive/src ./packages/archive/src
 COPY packages/db/package.json ./packages/db/package.json
 COPY packages/db/src ./packages/db/src
 COPY packages/db/drizzle ./packages/db/drizzle
