@@ -16,5 +16,6 @@ apps/cli/skills
 **/test-results
 **/playwright-report
 apps/web/a11y
+apps/web/playwright.config.ts
 apps/web/src/testing
 packages/archive/src/testing

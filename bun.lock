@@ -47,6 +47,7 @@
         "server-only": "^0.0.1",
       },
       "devDependencies": {
+        "@axe-core/playwright": "^4.14.0",
         "@davidvornholt/a11y-testing": "workspace:*",
         "@davidvornholt/typescript-config": "workspace:*",
         "@playwright/test": "1.65.0",
