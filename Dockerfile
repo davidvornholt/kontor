@@ -8,7 +8,7 @@
 # sync role in the sync and login containers, the owner for migrations), so
 # every file stays root-owned and world-readable.
 
-FROM docker.io/oven/bun:1.4.3-alpine AS prod-deps
+FROM docker.io/oven/bun:1.4.5-alpine AS prod-deps
 WORKDIR /app
 
 COPY package.json bun.lock ./
@@ -21,7 +21,7 @@ COPY packages/db/package.json ./packages/db/package.json
 COPY packages/typescript-config/package.json ./packages/typescript-config/package.json
 RUN bun install --frozen-lockfile --production --filter @kontor/cli
 
-FROM docker.io/oven/bun:1.4.3-alpine AS web-build
+FROM docker.io/oven/bun:1.4.5-alpine AS web-build
 WORKDIR /app
 
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -42,7 +42,7 @@ COPY apps/web ./apps/web
 RUN cd apps/web && bun run build \
   && cp -R .next/static .next/standalone/apps/web/.next/static
 
-FROM docker.io/oven/bun:1.4.3-alpine AS runner
+FROM docker.io/oven/bun:1.4.5-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
