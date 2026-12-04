@@ -14,7 +14,7 @@
     "@effect/sql-pg": "^4.1.1",
     "@kontor/archive": "workspace:*",
     "@kontor/db": "workspace:*",
-    "effect": "^4.1.1",
+    "effect": "^4.1.7",
     "lib-fints": "1.5.3"
   },
   "devDependencies": {
