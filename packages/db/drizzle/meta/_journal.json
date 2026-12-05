@@ -22,6 +22,13 @@
       "when": 1794698345771,
       "tag": "0002_bank_contact",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796502597907,
+      "tag": "0003_payments",
+      "breakpoints": true
     }
   ]
 }

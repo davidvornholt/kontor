@@ -154,17 +154,18 @@ const definedOrUndefined = <A>(value: A | null | undefined): A | undefined =>
 // Readable by the read-only role: only sync_run, approval_event and
 // bank_contact. A bank contact without its sync_run row counts as a block
 // from when it started: that run died or failed to commit how it ended, or
-// is still running.
+// is still running. A payment's run reads no account, so it counts for the
+// blocks but not as a sync.
 export const readApprovalFacts = Effect.fn('readApprovalFacts')(function* () {
   const sql = yield* SqlClient;
   const [row] = yield* sql.unsafe<FactsRow>(`
     select
-      (select ${isoOf('max(finished_at)')} from sync_run where outcome = 'ok') as last_sync_at,
+      (select ${isoOf('max(finished_at)')} from sync_run where outcome = 'ok' and kind <> 'payment') as last_sync_at,
       (select ${isoOf('max(occurred_at)')} from approval_event where kind = 'approved') as last_approved_at,
       (select ${isoOf('max(occurred_at)')} from approval_event where kind in ('approved', 'confirmed')) as last_cleared_at,
       block.kind as last_block_kind,
       ${isoOf('block.occurred_at')} as last_block_at,
-      (select outcome::text from sync_run order by finished_at desc, started_at desc limit 1) as last_sync_outcome
+      (select outcome::text from sync_run where kind <> 'payment' order by finished_at desc, started_at desc limit 1) as last_sync_outcome
     from (select 1) as anchor
     left join lateral (
       select kind, occurred_at from (

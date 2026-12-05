@@ -77,3 +77,11 @@ export class LoginRefusedError extends Schema.TaggedError<LoginRefusedError>()(
   'LoginRefusedError',
   { message: Schema.String },
 ) {}
+
+// A payment that cannot be proposed, approved or cancelled as asked, such as
+// an approval whose IBAN or amount differs from the proposal. Nothing reached
+// the bank.
+export class PaymentError extends Schema.TaggedError<PaymentError>()(
+  'PaymentError',
+  { message: Schema.String },
+) {}

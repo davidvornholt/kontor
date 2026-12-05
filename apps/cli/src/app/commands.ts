@@ -16,10 +16,11 @@ import {
   printed,
   reportOutcome,
 } from './command-support';
+import { paymentCommands, paymentDoorCommand } from './payment-commands';
 import { readCommands } from './read-commands';
 
 const footer =
-  'Kontor reads David’s bank accounts into an append-only archive. Only sync and login talk to the bank.';
+  'Kontor reads David’s bank accounts into an append-only archive and sends the payments David approves. Only sync, login and approve-payment talk to the bank.';
 
 const syncCommand = defineCommand(
   {
@@ -179,7 +180,9 @@ export const program: Program<CommandEffect> = {
     ...readCommands,
     syncCommand,
     loginCommand,
+    ...paymentCommands,
     doorCommand,
+    paymentDoorCommand,
     migrateCommand,
     idleCommand,
   ],

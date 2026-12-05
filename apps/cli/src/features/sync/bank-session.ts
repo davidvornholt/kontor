@@ -3,11 +3,13 @@ import {
   type BankAccount,
   type BankingInformation,
   type ClientResponse,
+  type CreditTransfer,
   FinTSClient,
   FinTSConfig,
   type Statement,
   type UPD,
 } from '@davidvornholt/lib-fints';
+
 import { toFintsDate } from '@kontor/archive/dates';
 import { Effect, Redacted } from 'effect';
 import type { BankCredentials } from './credentials';
@@ -17,6 +19,8 @@ import {
   callFailure,
   StatementParseError,
 } from './errors/errors';
+
+export type { TransferResponse } from '@davidvornholt/lib-fints';
 
 // Kontor's only door to lib-fints, in the fork build the README describes.
 
@@ -229,6 +233,15 @@ const statementsFrom = (
 
 export type BankSession = ReturnType<typeof makeSession>;
 
+const vopRequiredFor = (params: unknown): boolean => {
+  const required =
+    typeof params === 'object' && params !== null
+      ? (params as { readonly vopRequiredTransactions?: unknown })
+          .vopRequiredTransactions
+      : undefined;
+  return Array.isArray(required) && required.includes('HKCCS');
+};
+
 const makeSession = (client: FinTSClient) => ({
   bankingInformation: (): StoredBankingInformation =>
     storable(client.config.bankingInformation),
@@ -305,6 +318,24 @@ const makeSession = (client: FinTSClient) => ({
       ),
     ).pipe(Effect.map((response) => statementsFrom(response, format)));
   },
+  // Whether the bank allows transfers from the account and checks the payee
+  // of every transfer (verification of payee for HKCCS), as its parameters
+  // say; Kontor sends no transfer the bank would not check.
+  canTransferWithPayeeCheck: (account: BankAccount): boolean =>
+    client.canTransfer(account) &&
+    vopRequiredFor(client.config.getTransactionParameters('HKVPP')),
+  // The transfer steps, each returning lib-fints's response as it is: the
+  // payment path reads the payee check and the outcome from it.
+  transfer: (account: BankAccount, transfer: CreditTransfer) =>
+    call('Transfer', () => client.transfer(account, transfer)),
+  continueTransfer: (reference: string) =>
+    call('Transfer approval status request', () =>
+      client.transferWithTan(reference),
+    ),
+  confirmTransfer: (transferId: string) =>
+    call('Transfer confirmation', () => client.confirmTransfer(transferId)),
+  cancelTransfer: (transferId: string) =>
+    call('Transfer cancellation', () => client.cancelTransfer(transferId)),
   continueStatements: (account: BankAccount, reference: string) => {
     const format = statementFormat(client, account);
     return statementCall('Statement approval status request', () =>

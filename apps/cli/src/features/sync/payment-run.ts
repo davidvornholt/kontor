@@ -1,0 +1,325 @@
+import type { BankAccount } from '@davidvornholt/lib-fints';
+import { approvalStatus, readApprovalFacts } from '@kontor/archive/approval';
+import { Clock, Duration, Effect } from 'effect';
+import { SqlClient } from 'effect/sql/SqlClient';
+import { Settings } from '../../shared/settings';
+import {
+  readBankConnection,
+  recordBankContact,
+  writeRun,
+} from './archive-writes';
+import { type OnLockSession, withBankLock } from './bank-lock';
+import {
+  type BankAnswer,
+  type BankSession,
+  openSession,
+  type TransferResponse,
+} from './bank-session';
+import { readCredentials } from './credentials';
+import { type CallFailure, PaymentError } from './errors/errors';
+import {
+  compactIban,
+  eurosOf,
+  type PaymentRow,
+  paymentCents,
+  paymentView,
+  readPayment,
+} from './payment-proposals';
+import {
+  type Ending,
+  eventsOf,
+  failedEnding,
+  nextAction,
+  pushTanTimedOut,
+  tooManySteps,
+} from './payment-steps';
+import { nowIso } from './run-support';
+
+// `kontor approve-payment`: David approved a proposal in the thread, so Kontor
+// sends the transfer. The bank checks the payee first (verification of
+// payee); payment-steps.ts decides what follows each answer. On a match the
+// bank asks David for the pushTAN, his second approval. Each proposal reaches
+// the bank at most once.
+
+export type ApproveOptions = {
+  readonly id: string;
+  // The IBAN and amount David approved, which must be the proposal's.
+  readonly iban: string;
+  readonly amount: string;
+  readonly say: (line: string) => Effect.Effect<void>;
+  readonly minPollInterval: Duration.Duration;
+  readonly approvalTimeout: Duration.Duration;
+};
+
+// A transfer takes the order, perhaps a confirmation of a match, and the
+// pushTAN; a bank that asks for more is not followed.
+const maxSteps = 4;
+
+type Transfer = {
+  readonly session: BankSession;
+  readonly options: ApproveOptions;
+  // Every bank answer so far, for the run's record.
+  readonly answers: Array<BankAnswer>;
+};
+
+const answered = (
+  transfer: Transfer,
+  response: TransferResponse,
+): TransferResponse => {
+  transfer.answers.push(
+    ...response.bankAnswers.map(({ code, text }) => ({ code, text })),
+  );
+  return response;
+};
+
+// Ends the transfer at the bank. A failure leaves the dialog to time out,
+// which executes nothing the bank still waits for.
+const drop = (transfer: Transfer, response: TransferResponse) =>
+  Effect.ignore(transfer.session.cancelTransfer(response.transferId));
+
+// Asks the bank about the pushTAN until David approved or declined it, or
+// the time is up; undefined when the time is up.
+const awaitPushTan = Effect.fnUntraced(function* (
+  transfer: Transfer,
+  response: TransferResponse,
+) {
+  const { session, options } = transfer;
+  yield* options.say(
+    'Approve the transfer in your S-pushTAN app; Kontor is waiting.',
+  );
+  const interval = Duration.max(
+    Duration.seconds(
+      session.selectedTanMethod()?.decoupled
+        ?.waitingSecondsBetweenStatusRequests ?? 0,
+    ),
+    options.minPollInterval,
+  );
+  const deadline =
+    (yield* Clock.currentTimeMillis) +
+    Duration.toMillis(options.approvalTimeout);
+  const poll = (
+    current: TransferResponse,
+  ): Effect.Effect<TransferResponse | undefined, CallFailure> =>
+    Effect.gen(function* () {
+      if (!current.requiresTan) {
+        return current;
+      }
+      if ((yield* Clock.currentTimeMillis) >= deadline) {
+        return;
+      }
+      yield* Effect.sleep(interval);
+      const next = yield* session.continueTransfer(current.tanReference ?? '');
+      return yield* poll(answered(transfer, next));
+    });
+  return yield* poll(response);
+});
+
+const drive = (
+  transfer: Transfer,
+  response: TransferResponse,
+  step: { readonly count: number; readonly confirmed: boolean },
+): Effect.Effect<Ending, CallFailure> =>
+  Effect.gen(function* () {
+    if (step.count >= maxSteps) {
+      yield* drop(transfer, response);
+      return tooManySteps(response.vop);
+    }
+    const action = nextAction(response, {
+      confirmed: step.confirmed,
+      answers: transfer.answers,
+    });
+    const after = { count: step.count + 1, confirmed: step.confirmed };
+    if (action._tag === 'Confirm') {
+      const next = yield* transfer.session.confirmTransfer(response.transferId);
+      return yield* drive(transfer, answered(transfer, next), {
+        ...after,
+        confirmed: true,
+      });
+    }
+    if (action._tag === 'AwaitPushTan') {
+      const next = yield* awaitPushTan(transfer, response);
+      if (next === undefined) {
+        yield* drop(transfer, response);
+        return pushTanTimedOut(response.vop);
+      }
+      return yield* drive(transfer, next, after);
+    }
+    if (action.drop) {
+      yield* drop(transfer, response);
+    }
+    return action.ending;
+  });
+
+const sendTransfer = (
+  transfer: Transfer,
+  account: BankAccount,
+  payment: PaymentRow,
+): Effect.Effect<Ending> =>
+  transfer.session
+    .transfer(account, {
+      name: payment.payeeName,
+      iban: payment.payeeIban,
+      amount: eurosOf(payment.amountCents),
+      purpose: payment.reference,
+      endToEndId: payment.endToEndId,
+    })
+    .pipe(
+      Effect.flatMap((first) =>
+        drive(transfer, answered(transfer, first), {
+          count: 0,
+          confirmed: false,
+        }),
+      ),
+      Effect.catch((error: CallFailure) =>
+        Effect.succeed(failedEnding(error, transfer.answers.length > 0)),
+      ),
+    );
+
+// The run's record and the payment's outcome, together.
+const finish = Effect.fn('finishPayment')(function* (
+  run: {
+    readonly id: string;
+    readonly paymentId: string;
+    readonly startedAt: string;
+    readonly transfer: Transfer;
+    readonly tanMethodId: number | undefined;
+  },
+  ending: Ending,
+) {
+  const sql = yield* SqlClient;
+  const finishedAt = yield* nowIso;
+  const { session, answers } = run.transfer;
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      yield* writeRun({
+        id: run.id,
+        kind: 'payment',
+        startedAt: run.startedAt,
+        finishedAt,
+        outcome: ending.runOutcome,
+        message: ending.message,
+        answers,
+        accounts: [],
+        events: eventsOf(ending, answers, finishedAt),
+        connection: {
+          bankingInformation: session.bankingInformation(),
+          tanMethodId: run.tanMethodId,
+          tanMediaName: session.tanMediaName(),
+        },
+      });
+      yield* sql`
+        update payment set
+          status = ${ending.status},
+          finished_at = ${finishedAt},
+          sync_run_id = ${run.id},
+          payee_check = ${ending.payeeCheck === null ? null : JSON.stringify(ending.payeeCheck)},
+          message = ${ending.message}
+        where id = ${run.paymentId}`;
+    }),
+  );
+});
+
+// Replaced when the run records how it ended, so it stays only after a run
+// that died.
+const submittedMessage =
+  'Kontor sent this transfer and did not record how it ended. Check the account before proposing it again.';
+
+// The proposal David approved, unchanged and not yet sent.
+const approvedProposal = Effect.fn('approvedProposal')(function* (
+  options: ApproveOptions,
+) {
+  const payment = yield* readPayment(options.id);
+  if (payment.status !== 'proposed') {
+    return yield* new PaymentError({
+      message: `Payment ${payment.id} is ${payment.status}, not waiting for approval; a payment reaches the bank at most once.`,
+    });
+  }
+  const cents = yield* paymentCents(options.amount);
+  if (
+    compactIban(options.iban) !== payment.payeeIban ||
+    cents.toString() !== payment.amountCents
+  ) {
+    return yield* new PaymentError({
+      message: `The IBAN or amount differs from payment ${payment.id}; nothing was sent. Show the proposal to David again.`,
+    });
+  }
+  return payment;
+});
+
+// A session that may send the transfer: the bank access is approved, and the
+// bank allows transfers from the account and checks their payee.
+const transferSession = Effect.fn('transferSession')(function* (
+  payment: PaymentRow,
+) {
+  const settings = yield* Settings;
+  const status = approvalStatus(
+    yield* readApprovalFacts(),
+    yield* Clock.currentTimeMillis,
+    settings.approvalValidityDays,
+  );
+  if (status.approvalNeeded) {
+    return yield* new PaymentError({
+      message: `Kontor's bank access needs a new approval (${status.reason}), so nothing was sent. David runs kontor login; the proposal stays open.`,
+    });
+  }
+  const stored = yield* readBankConnection();
+  if (stored === undefined) {
+    return yield* new PaymentError({
+      message: 'There is no bank connection yet. David runs kontor login.',
+    });
+  }
+  const session = yield* openSession(
+    yield* readCredentials(settings.bank),
+    stored,
+  );
+  const account = session
+    .accounts()
+    .find((candidate) => candidate.iban === payment.fromIban);
+  if (account === undefined || !session.canTransferWithPayeeCheck(account)) {
+    return yield* new PaymentError({
+      message: `The bank's parameters do not allow transfers with a payee check from ${payment.fromIban}, so nothing was sent.`,
+    });
+  }
+  return { session, account, tanMethodId: stored.tanMethodId };
+});
+
+const approveHoldingBankLock = Effect.fn('approveHoldingBankLock')(function* (
+  options: ApproveOptions,
+  onLockSession: OnLockSession,
+) {
+  const sql = yield* SqlClient;
+  const payment = yield* approvedProposal(options);
+  const { session, account, tanMethodId } = yield* transferSession(payment);
+  const startedAt = yield* nowIso;
+  const claimed = yield* sql`
+    update payment set status = 'submitted', approved_at = ${startedAt},
+      message = ${submittedMessage}
+    where id = ${payment.id} and status = 'proposed'
+    returning id`;
+  if (claimed.length === 0) {
+    return yield* new PaymentError({
+      message: `Payment ${payment.id} was approved or cancelled meanwhile; nothing was sent.`,
+    });
+  }
+  const runId = crypto.randomUUID();
+  yield* recordBankContact(runId, startedAt, onLockSession);
+  yield* options.say('Sending the transfer; the bank checks the payee.');
+  const transfer: Transfer = { session, options, answers: [] };
+  const ending = yield* sendTransfer(transfer, account, payment);
+  yield* finish(
+    { id: runId, paymentId: payment.id, startedAt, transfer, tanMethodId },
+    ending,
+  );
+  return paymentView(yield* readPayment(payment.id));
+});
+
+export const approvePayment = (options: ApproveOptions) =>
+  withBankLock(
+    (onLockSession) => approveHoldingBankLock(options, onLockSession),
+    Effect.fail(
+      new PaymentError({
+        message:
+          'A sync or login is talking to the bank. Try again in a minute; the proposal stays open.',
+      }),
+    ),
+  );
