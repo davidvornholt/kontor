@@ -15,7 +15,7 @@
     "@kontor/archive": "workspace:*",
     "@kontor/db": "workspace:*",
     "effect": "^4.1.7",
-    "lib-fints": "1.5.4"
+    "@davidvornholt/lib-fints": "1.5.401"
   },
   "devDependencies": {
     "@davidvornholt/typescript-config": "workspace:*",

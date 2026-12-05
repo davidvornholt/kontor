@@ -42,10 +42,9 @@ const notSentCodes: ReadonlySet<unknown> = new Set([
   'EHOSTUNREACH',
 ]);
 
-// What lib-fints (the limit) and patches/lib-fints@1.5.4.patch (the same
-// mark) throw for such a continuation. Both do so only after lib-fints
-// decoded the bank's reply and found neither a 9xxx answer nor a request for
-// approval in it.
+// What lib-fints throws for such a continuation: upstream for the limit, the
+// fork build for the same mark. Both do so only after lib-fints decoded the
+// bank's reply and found neither a 9xxx answer nor a request for approval in it.
 const decodedReplyErrors = [
   'Bank sent the same continuation mark again',
   'Bank still announces more data (code 3040) after',

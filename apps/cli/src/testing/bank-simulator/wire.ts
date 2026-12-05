@@ -1,4 +1,4 @@
-import { encode, Message } from 'lib-fints';
+import { encode, Message } from '@davidvornholt/lib-fints';
 
 // The FinTS wire format, from the bank's side. Requests are decoded and
 // response segments encoded with lib-fints's own codec, so the simulator

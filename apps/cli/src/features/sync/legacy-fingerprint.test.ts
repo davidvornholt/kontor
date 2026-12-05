@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { Mt940Parser } from '@davidvornholt/lib-fints';
 import { addDays } from '@kontor/archive/dates';
 import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
-import { Mt940Parser } from 'lib-fints';
 import {
   simulatedAccounts,
   simulatedBankCode,
