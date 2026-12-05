@@ -193,10 +193,6 @@ describe('a sync whose statements Kontor cannot read', () => {
   );
 });
 
-// lib-fints reports a statement request whose answer is lost as a failed
-// response without bank answers or statements, not as an error. Read as a
-// reply, it would pass for the bank refusing the request or for an account
-// without bookings, so the sync would not stop as for any other lost answer.
 describe('a sync whose statement answer is lost', () => {
   it.each(['garbled', 'truncated', 'redirected'] as const)(
     'fails after a %s statement answer as after any lost answer',

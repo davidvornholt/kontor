@@ -85,7 +85,6 @@ export type BankState = {
   failStatusRequests: boolean;
   failingSegment: string | undefined;
   lostReplies: LostReplies;
-  // Whether lostReplies applies to every message or only to statement orders.
   lostRepliesOnlyForStatements: boolean;
   readonly withheld: Array<() => void>;
   tanMedia: ReadonlyArray<SimulatedTanMedium>;
