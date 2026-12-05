@@ -196,7 +196,7 @@ const writeAccount = Effect.fn('writeAccount')(function* (
   // Bookings archived under the fingerprint lib-fints 1.5.3 gave them; see
   // legacyBookingDate in mapping.ts.
   const legacy = data.transactions.flatMap((record) =>
-    record.legacyFingerprint === null ? [] : [record.legacyFingerprint],
+    record.legacy === null ? [] : [record.legacy.fingerprint],
   );
   const archivedLegacy =
     legacy.length === 0
@@ -214,7 +214,10 @@ const writeAccount = Effect.fn('writeAccount')(function* (
   const rows = data.transactions
     .filter(
       (record) =>
-        !legacyKeys.has(`${record.legacyFingerprint}:${record.occurrence}`),
+        record.legacy === null ||
+        !legacyKeys.has(
+          `${record.legacy.fingerprint}:${record.legacy.occurrence}`,
+        ),
     )
     .map((record) => ({
       accountId,

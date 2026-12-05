@@ -21,6 +21,13 @@ const longer = (
 // Status requests Kontor sends when the bank does not set a limit.
 const defaultStatusRequests = 60;
 
+// The bank names a new approval to wait for. A reply that names none, as a
+// "still pending" (3956) may, refers to the one being polled.
+const changed = (
+  polled: string | undefined,
+  answered: string | undefined,
+): boolean => answered !== undefined && answered !== polled;
+
 // Polls the bank at the pace its parameters ask for until David approves,
 // declines, or the time runs out.
 const pollForApproval = (
@@ -57,7 +64,7 @@ const pollForApproval = (
       current = yield* poll(reference);
       if (
         current._tag !== 'ApprovalRequested' ||
-        current.reference !== reference
+        changed(reference, current.reference)
       ) {
         return current;
       }
@@ -85,8 +92,8 @@ export const waitForApproval =
     pollForApproval(session, options)(reply, poll).pipe(
       Effect.flatMap((current) =>
         current._tag === 'ApprovalRequested' &&
-        current.reference !==
-          (reply._tag === 'ApprovalRequested' ? reply.reference : undefined)
+        reply._tag === 'ApprovalRequested' &&
+        changed(reply.reference, current.reference)
           ? waitForApproval(session, options)(current, poll)
           : Effect.succeed(current),
       ),

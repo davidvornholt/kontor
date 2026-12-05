@@ -34,8 +34,12 @@ export type BalanceRecord = {
 
 export type TransactionRecord = {
   readonly fingerprint: string;
-  // The fingerprint lib-fints 1.5.3 gave this booking, when it differs.
-  readonly legacyFingerprint: string | null;
+  // The fingerprint and occurrence lib-fints 1.5.3 gave this booking, when
+  // the fingerprint differs.
+  readonly legacy: {
+    readonly fingerprint: string;
+    readonly occurrence: number;
+  } | null;
   readonly occurrence: number;
   readonly bookingDate: string;
   readonly valueDate: string;
@@ -172,8 +176,8 @@ export const transactionRecords = (
   statements: ReadonlyArray<Statement>,
   account: AccountRecord,
   sourceFormat: StatementFormat,
-): ReadonlyArray<TransactionRecord> =>
-  withOccurrences(
+): ReadonlyArray<TransactionRecord> => {
+  const records = withOccurrences(
     statements.flatMap((statement) =>
       statement.transactions.map((transaction) =>
         transactionRecord(
@@ -184,3 +188,21 @@ export const transactionRecords = (
       ),
     ),
   );
+  // Numbered among the fingerprints lib-fints 1.5.3 gave, as it was then:
+  // two bookings can share one, such as 29 February and 1 March.
+  const legacyOccurrences = withOccurrences(
+    records.map((record) => ({
+      fingerprint: record.legacyFingerprint ?? record.fingerprint,
+    })),
+  );
+  return records.map(({ legacyFingerprint, ...record }, index) => ({
+    ...record,
+    legacy:
+      legacyFingerprint === null
+        ? null
+        : {
+            fingerprint: legacyFingerprint,
+            occurrence: legacyOccurrences[index]?.occurrence ?? 0,
+          },
+  }));
+};
