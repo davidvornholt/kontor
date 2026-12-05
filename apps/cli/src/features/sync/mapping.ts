@@ -160,19 +160,3 @@ export const transactionRecords = (
       ),
     ),
   );
-
-const recordKey = (record: TransactionRecord): string =>
-  `${record.fingerprint}:${record.occurrence}`;
-
-// Joins the records of several requests over overlapping days.
-export const mergeTransactionRecords = (
-  batches: ReadonlyArray<ReadonlyArray<TransactionRecord>>,
-): ReadonlyArray<TransactionRecord> => {
-  const byKey = new Map<string, TransactionRecord>();
-  for (const record of batches.flat()) {
-    if (!byKey.has(recordKey(record))) {
-      byKey.set(recordKey(record), record);
-    }
-  }
-  return [...byKey.values()];
-};

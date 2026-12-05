@@ -11,7 +11,9 @@ import { runSync } from './sync';
 // A sync that sent the PIN and never learned what the bank made of it may
 // have used a wrong PIN, so the timer must not try again: three wrong PINs
 // lock online banking. Only a failure Kontor knows happened before the bank
-// saw anything, such as a refused connection, lets the next sync go ahead.
+// saw anything, such as a refused connection, or after the bank took the
+// PIN, such as statements it sent that Kontor cannot read, lets the next
+// sync go ahead.
 
 const timeoutMs = 60_000;
 
@@ -159,6 +161,32 @@ describe('a sync whose bank contact ends without a clear answer', () => {
       expect(harness.bank.log.length).toBe(before);
       expect((await status()).approvalNeeded).toBe(false);
       await harness.writePin(simulatedPin);
+      expect((await harness.run(runSync())).outcome).toBe('ok');
+    },
+    timeoutMs,
+  );
+});
+
+describe('a sync whose statements Kontor cannot read', () => {
+  it.each(['camt', 'mt940'] as const)(
+    'keeps syncing after %s statements Kontor cannot read',
+    async (format) => {
+      harness.bank.controls.breakStatements(format);
+      const before = harness.bank.log.length;
+      const report = await harness.run(runSync());
+      harness.bank.controls.breakStatements('none');
+      expect(report.outcome).toBe('error');
+      expect(report.message).toContain(
+        "the bank's statements could not be read",
+      );
+      // lib-fints ends the dialog the unreadable reply came in.
+      expect(harness.bank.log.slice(before).at(-1)?.segments).toContain(
+        'HKEND',
+      );
+      expect(await status()).toMatchObject({
+        approvalNeeded: false,
+        lastSyncOutcome: 'error',
+      });
       expect((await harness.run(runSync())).outcome).toBe('ok');
     },
     timeoutMs,

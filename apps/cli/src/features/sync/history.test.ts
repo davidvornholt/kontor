@@ -10,9 +10,10 @@ import { runLogin } from './login';
 import { runSync } from './sync';
 
 // Statements that arrive in pages (the bank's 3040 "more to come"),
-// including pages the bank refuses or never finishes, and a login that
-// reaches past the 90 days the bank serves without a fresh approval. Two
-// bookings per page make every fetch span several pages.
+// including pages after an approval, pages the bank refuses, asks to
+// approve or never finishes, and a login that reaches past the 90 days the
+// bank serves without a fresh approval. Two bookings per page make every
+// fetch span several pages.
 
 const timeoutMs = 60_000;
 
@@ -109,39 +110,83 @@ describe('a login with older history', () => {
   );
 });
 
-describe('a day with more bookings than a page holds', () => {
+// Bookings the simulated current account (CAMT) gains on one day.
+const addBookings = (day: string, label: string, count: number) => {
+  const added = Array.from({ length: count }, (_, index) => ({
+    bookingDate: day,
+    valueDate: day,
+    amountCents: -100 * (index + 1),
+    counterpartyName: `${label} ${index + 1}`,
+    remittance: 'Kartenzahlung girocard',
+    bookingText: 'FOLGELASTSCHRIFT',
+    bankReference: `SIM${label.toUpperCase().replaceAll(' ', '')}${index + 1}`,
+  }));
+  harness.bank.controls.setAccounts(
+    simulatedAccounts(harness.today()).map((account) =>
+      account.statementFormat === 'camt'
+        ? { ...account, transactions: [...account.transactions, ...added] }
+        : account,
+    ),
+  );
+};
+
+// Messages for the current account's statements that the bank answered
+// with a request for approval.
+const statementApprovalRequests = (since: number) =>
+  harness.bank.log
+    .slice(since)
+    .filter(
+      (entry) => entry.segments.includes('HKCAZ') && entry.answers.includes(30),
+    ).length;
+
+describe('an approved response in pages', () => {
   it(
-    'fails a login whose pages cannot get past the day, keeping what arrived',
+    'follows every page after one approval, also within one day',
     async () => {
       const crowdedDay = addDays(harness.today(), -170);
-      const crowd = [1, 2, 3, 4, 5].map((stand) => ({
-        bookingDate: crowdedDay,
-        valueDate: crowdedDay,
-        amountCents: -100 * stand,
-        counterpartyName: `Flohmarkt Stand ${stand}`,
-        remittance: 'Kartenzahlung girocard',
-        bookingText: 'FOLGELASTSCHRIFT',
-        bankReference: `SIMCROWD${stand}`,
-      }));
-      harness.bank.controls.setAccounts(
-        simulatedAccounts(harness.today()).map((account) =>
-          account.statementFormat === 'camt'
-            ? { ...account, transactions: [...account.transactions, ...crowd] }
-            : account,
-        ),
-      );
+      addBookings(crowdedDay, 'Flohmarkt Stand', 5);
+      const before = harness.bank.log.length;
       const { options } = testLogin({
         historyFrom: addDays(harness.today(), -200),
       });
       const report = await harness.run(runLogin(options));
-      expect(report.outcome).toBe('error');
-      expect(report.message).toContain('DE02370501980001234567');
-      expect(report.message).toContain(crowdedDay);
-      // The first page, which the bank sends again for every request from
-      // that day, holds two of the five.
-      expect(report.transactionsAdded).toBe(2);
+      expect(report.outcome).toBe('ok');
+      expect(report.transactionsAdded).toBe(5);
       const dates = await bookingDates();
-      expect(dates.filter((date) => date === crowdedDay)).toHaveLength(2);
+      expect(dates.filter((date) => date === crowdedDay)).toHaveLength(5);
+      expect(statementApprovalRequests(before)).toBe(1);
+    },
+    timeoutMs,
+  );
+});
+
+describe('a continuation the bank asks to approve', () => {
+  const recentDay = () => addDays(harness.today(), -10);
+
+  it(
+    'stops a sync without archiving the pages before the request',
+    async () => {
+      addBookings(recentDay(), 'Wochenmarkt Stand', 3);
+      harness.bank.controls.answerContinuations('approval');
+      const report = await harness.run(runSync());
+      expect(report.outcome).toBe('approval_required');
+      const dates = await bookingDates();
+      expect(dates.filter((date) => date === recentDay())).toHaveLength(0);
+    },
+    timeoutMs,
+  );
+
+  it(
+    'brings every page in a login once David approves',
+    async () => {
+      const before = harness.bank.log.length;
+      const { options } = testLogin();
+      const report = await harness.run(runLogin(options));
+      harness.bank.controls.answerContinuations('next-page');
+      expect(report.outcome).toBe('ok');
+      const dates = await bookingDates();
+      expect(dates.filter((date) => date === recentDay())).toHaveLength(3);
+      expect(statementApprovalRequests(before)).toBe(1);
     },
     timeoutMs,
   );

@@ -16,7 +16,7 @@ import {
   textFor,
 } from './bank-state';
 import { handleOrders, initDialog, scaRequired } from './dialogs';
-import type { ContinuationAnswer } from './orders';
+import type { BrokenStatements, ContinuationAnswer } from './orders';
 import type { SimulatedAccount } from './statements';
 import {
   decodeRequest,
@@ -112,6 +112,7 @@ const handleMessage = (
           ready: false,
           approvedHere: false,
           forTanMedia: false,
+          continuationApproved: false,
         }
       : state.dialogs.get(requestedId);
   if (dialog === undefined) {
@@ -232,6 +233,9 @@ const controlsFor = (state: BankState) => ({
   },
   answerContinuations: (answer: ContinuationAnswer) => {
     state.continuations = answer;
+  },
+  breakStatements: (format: BrokenStatements) => {
+    state.brokenStatements = format;
   },
 });
 

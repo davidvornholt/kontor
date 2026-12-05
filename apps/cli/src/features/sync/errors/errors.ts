@@ -24,7 +24,7 @@ export class BankUnreachableError extends Schema.TaggedError<BankUnreachableErro
 
 // The bank answered a statement continuation without refusing it, so it
 // took the PIN, but the answer does not lead on: the same continuation mark
-// again, or more portions than Kontor follows.
+// again, or more portions than lib-fints follows.
 export class BankReplyError extends Schema.TaggedError<BankReplyError>()(
   'BankReplyError',
   { message: Schema.String },
@@ -42,11 +42,13 @@ const notSentCodes: ReadonlySet<unknown> = new Set([
   'EHOSTUNREACH',
 ]);
 
-// What patches/lib-fints@1.5.3.patch throws for such a continuation. It does
-// so only after it decoded the bank's reply and found no 9xxx answer in it.
+// What lib-fints (the limit) and patches/lib-fints@1.5.4.patch (the same
+// mark) throw for such a continuation. Both do so only after lib-fints
+// decoded the bank's reply and found neither a 9xxx answer nor a request for
+// approval in it.
 const decodedReplyErrors = [
   'Bank sent the same continuation mark again',
-  'Bank still had more to send after',
+  'Bank still announces more data (code 3040) after',
 ];
 
 // Any other failure may come after the bank received the request, without

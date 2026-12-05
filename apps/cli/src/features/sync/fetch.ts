@@ -1,25 +1,19 @@
 import { Effect } from 'effect';
 import type { BankAccount } from 'lib-fints';
 import type { AccountData } from './archive-writes';
-import type {
-  BankAnswer,
-  BankSession,
-  FetchedStatements,
-  Reply,
-} from './bank-session';
+import type { BankAnswer, BankSession, Reply } from './bank-session';
 import type { CallFailure, StatementParseError } from './errors/errors';
 import {
   type AccountRecord,
   accountRecord,
   balanceRecord,
-  mergeTransactionRecords,
   type TransactionRecord,
   transactionRecords,
 } from './mapping';
 
 // One pass over David's accounts: the balance, then the statements for the
 // window the caller picks. The pass stops at the first request the bank
-// will not serve, or whose statements Kontor cannot complete, keeping what
+// will not serve, or whose statements Kontor cannot read, keeping what
 // it read so far, so a sync that is asked for an approval halfway still
 // archives the accounts before.
 
@@ -58,10 +52,6 @@ export type PassResult = {
 
 export type StatementWindow = { readonly from: string; readonly to: string };
 
-// Rounds of re-requesting after a truncated approved response before Kontor
-// gives up on the rest; each round may need another approval.
-const maxStatementRounds = 12;
-
 const stopFor = <A>(reply: Reply<A>, request: string): Stop | undefined => {
   if (reply._tag === 'ApprovalRequested') {
     return { _tag: 'ApprovalNotGiven', request, answers: reply.answers };
@@ -80,30 +70,15 @@ const resolved = <A>(
     ? approver(reply, poll)
     : Effect.succeed(reply);
 
-const latestBooking = (
-  records: ReadonlyArray<TransactionRecord>,
-): string | undefined =>
-  records.reduce<string | undefined>(
-    (latest, record) =>
-      latest === undefined || record.bookingDate > latest
-        ? record.bookingDate
-        : latest,
-    undefined,
-  );
-
 type StatementsResult = {
   readonly transactions: ReadonlyArray<TransactionRecord>;
   readonly answers: ReadonlyArray<BankAnswer>;
   readonly stop: Stop | undefined;
 };
 
-// Statements for the window. A response to an approved order may stop at
-// the bank's first page (lib-fints does not follow the continuation then),
-// so Kontor asks again from the last day it received; the archive's
-// fingerprints make the overlap harmless. When asking again brings no later
-// day, as when one day holds more bookings than a page, or the rounds run
-// out, the statements stop with an error naming the day from which the
-// archive may lack bookings, and keep what arrived.
+// Statements for the window. lib-fints follows the bank's 3040 pages itself,
+// also in the response to an approved order and across an approval the bank
+// asks for between pages, so one request brings the whole window.
 const fetchStatements = (request: {
   readonly session: BankSession;
   readonly account: BankAccount;
@@ -113,49 +88,26 @@ const fetchStatements = (request: {
 }): Effect.Effect<StatementsResult, CallError> =>
   Effect.gen(function* () {
     const { session, account, record, window, approver } = request;
-    const batches: Array<ReadonlyArray<TransactionRecord>> = [];
-    const answers: Array<BankAnswer> = [];
-    let { from } = window;
-    const result = (stop: Stop | undefined): StatementsResult => ({
-      transactions: mergeTransactionRecords(batches),
-      answers,
-      stop,
-    });
-    const incomplete = (reason: string): StatementsResult =>
-      result({
-        _tag: 'Failed',
-        message: `${reason}, so the archive may lack bookings from ${from} on.`,
-      });
-    for (let round = 0; round < maxStatementRounds; round += 1) {
-      const reply: Reply<FetchedStatements> = yield* resolved(
-        yield* session.statements(account, from, window.to),
-        (reference) => session.continueStatements(account, reference),
-        approver,
-      );
-      answers.push(...reply.answers);
-      if (reply._tag !== 'Done') {
-        return result(stopFor(reply, `statements for ${record.iban}`));
-      }
-      const batch = transactionRecords(
-        reply.value.statements,
-        record,
-        reply.value.format,
-      );
-      batches.push(batch);
-      if (!reply.value.truncated) {
-        return result(undefined);
-      }
-      const last = latestBooking(batch);
-      if (last === undefined || last <= from) {
-        return incomplete(
-          `The bank sent only part of the statements for ${record.iban} and Kontor could not ask for the rest`,
-        );
-      }
-      from = last;
-    }
-    return incomplete(
-      `The statements for ${record.iban} were still incomplete after ${maxStatementRounds} requests`,
+    const reply = yield* resolved(
+      yield* session.statements(account, window.from, window.to),
+      (reference) => session.continueStatements(account, reference),
+      approver,
     );
+    return reply._tag === 'Done'
+      ? {
+          transactions: transactionRecords(
+            reply.value.statements,
+            record,
+            reply.value.format,
+          ),
+          answers: reply.answers,
+          stop: undefined,
+        }
+      : {
+          transactions: [],
+          answers: reply.answers,
+          stop: stopFor(reply, `statements for ${record.iban}`),
+        };
   });
 
 type AccountStep = {
