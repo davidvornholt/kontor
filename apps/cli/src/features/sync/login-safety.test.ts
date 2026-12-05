@@ -35,6 +35,20 @@ const refusedLogin = async (options: LoginOptions) => {
 };
 
 describe('logins that do not go through', () => {
+  // The first dialog asks for the SEPA account details after the login, and
+  // lib-fints returns the login's answer even when that request fails.
+  it(
+    'fails a first login whose SEPA account details get no answer',
+    async () => {
+      harness.bank.controls.failMessagesWith('HKSPA');
+      const report = await harness.run(runLogin(testLogin().options));
+      harness.bank.controls.failMessagesWith(undefined);
+      expect(report.outcome).toBe('error');
+      expect(report.message).toContain('Dialog initialisation failed');
+    },
+    timeoutMs,
+  );
+
   it(
     'gives up on an approval nobody gives in time',
     async () => {

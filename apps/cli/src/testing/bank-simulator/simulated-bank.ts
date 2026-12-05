@@ -147,6 +147,8 @@ const messageCodeFor = (codes: ReadonlyArray<number>): number => {
   return worst >= 3000 ? 3060 : 10;
 };
 
+const statementOrders = ['HKCAZ', 'HKKAZ'];
+
 const tanProcessOf = (
   request: ReadonlyArray<RequestSegment>,
 ): string | undefined =>
@@ -155,6 +157,24 @@ const tanProcessOf = (
       | { readonly tanProcess?: string }
       | undefined
   )?.tanProcess;
+
+// Messages answered with HTTP 503 before the bank sees them.
+const failsUnheard = (
+  state: BankState,
+  message: ReadonlyArray<RequestSegment>,
+): boolean =>
+  (state.failStatusRequests && tanProcessOf(message) === 'S') ||
+  (state.failingSegment !== undefined &&
+    findSegment(message, state.failingSegment) !== undefined);
+
+const lostRepliesFor = (
+  state: BankState,
+  message: ReadonlyArray<RequestSegment>,
+): LostReplies =>
+  !state.lostRepliesOnlyForStatements ||
+  statementOrders.some((id) => findSegment(message, id) !== undefined)
+    ? state.lostReplies
+    : 'none';
 
 const respond = (
   state: BankState,
@@ -211,11 +231,21 @@ const controlsFor = (state: BankState) => ({
   failStatusRequests: (fail: boolean) => {
     state.failStatusRequests = fail;
   },
+  // Answer every message that carries this segment with HTTP 503 in the same
+  // way, or none when undefined.
+  failMessagesWith: (segId: string | undefined) => {
+    state.failingSegment = segId;
+  },
   // The bank handles every message, counting a wrong PIN as usual, and then
-  // its reply goes wrong as LostReplies describes. Turning it off answers the
-  // withheld requests with a garbled reply.
-  loseReplies: (mode: LostReplies) => {
+  // its reply goes wrong as LostReplies describes, to every message or only
+  // to the ones that order statements. Turning it off answers the withheld
+  // requests with a garbled reply.
+  loseReplies: (
+    mode: LostReplies,
+    options: { readonly onlyForStatements?: boolean } = {},
+  ) => {
     state.lostReplies = mode;
+    state.lostRepliesOnlyForStatements = options.onlyForStatements ?? false;
     if (mode === 'none') {
       for (const release of state.withheld.splice(0)) {
         release();
@@ -262,18 +292,19 @@ export const startSimulatedBank = (options: SimulatedBankOptions) => {
     port: 0,
     fetch: async (request) => {
       const message = decodeRequest(await request.text());
-      if (state.failStatusRequests && tanProcessOf(message) === 'S') {
+      if (failsUnheard(state, message)) {
         return new Response('Service Unavailable', { status: 503 });
       }
       const reply = respond(state, message);
+      const lostReplies = lostRepliesFor(state, message);
       const garbled = () =>
         new Response(encodeBody("HNHBK:1:3+garbled'"), {
           headers: { 'content-type': 'text/plain' },
         });
-      if (state.lostReplies === 'garbled') {
+      if (lostReplies === 'garbled') {
         return garbled();
       }
-      if (state.lostReplies === 'truncated') {
+      if (lostReplies === 'truncated') {
         return new Response(
           encodeBody(reply.slice(0, reply.indexOf("'") + 1)),
           {
@@ -281,12 +312,12 @@ export const startSimulatedBank = (options: SimulatedBankOptions) => {
           },
         );
       }
-      if (state.lostReplies === 'redirected') {
+      if (lostReplies === 'redirected') {
         // Port 1 is closed wherever the tests run, so following the redirect
         // fails as a refused connection.
         return Response.redirect('http://127.0.0.1:1/', 307);
       }
-      if (state.lostReplies === 'withheld') {
+      if (lostReplies === 'withheld') {
         return new Promise<Response>((resolve) => {
           state.withheld.push(() => resolve(garbled()));
         });

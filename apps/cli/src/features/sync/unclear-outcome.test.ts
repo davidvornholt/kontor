@@ -192,3 +192,40 @@ describe('a sync whose statements Kontor cannot read', () => {
     timeoutMs,
   );
 });
+
+describe('a sync whose statement answer is lost', () => {
+  it.each(['garbled', 'truncated', 'redirected'] as const)(
+    'fails after a %s statement answer as after any lost answer',
+    async (mode) => {
+      expect(await login()).toBe('ok');
+      harness.bank.controls.loseReplies(mode, { onlyForStatements: true });
+      const report = await harness.run(runSync());
+      harness.bank.controls.loseReplies('none');
+      expect(report.outcome).toBe('error');
+      expect(report.message).toContain('Statement request failed');
+      expect(await nextSync()).toMatchObject(blocked);
+      expect(await status()).toMatchObject({
+        approvalNeeded: true,
+        reason: 'outcome-unclear',
+      });
+    },
+    timeoutMs,
+  );
+});
+
+// lib-fints returns the answer to the order even when a later message of
+// the same dialog got no answer.
+describe('a bank contact whose later message gets no answer', () => {
+  it(
+    'fails a sync whose dialog end gets no answer',
+    async () => {
+      expect(await login()).toBe('ok');
+      harness.bank.controls.failMessagesWith('HKEND');
+      const report = await harness.run(runSync());
+      harness.bank.controls.failMessagesWith(undefined);
+      expect(report.outcome).toBe('error');
+      expect(report.message).toContain('503');
+    },
+    timeoutMs,
+  );
+});
