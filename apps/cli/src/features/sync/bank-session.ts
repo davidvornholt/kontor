@@ -237,31 +237,29 @@ const makeSession = (client: FinTSClient) => ({
     client.config.selectedTanMethod?.tanMediaRequirement === tanMediaRequired &&
     client.config.tanMediaName === undefined,
   tanMedia: () =>
-    call(client, 'TAN media request', () => client.getTanMedia()).pipe(
+    call('TAN media request', () => client.getTanMedia()).pipe(
       Effect.map((value) =>
         replyOf(value, (): ReadonlyArray<string> => value.tanMediaList ?? []),
       ),
     ),
   synchronize: () =>
-    call(client, 'Dialog initialisation', () => client.synchronize()).pipe(
+    call('Dialog initialisation', () => client.synchronize()).pipe(
       Effect.map((value) => replyOf(value, () => undefined)),
     ),
   continueSynchronize: (reference: string) =>
-    call(client, 'Approval status request', () =>
+    call('Approval status request', () =>
       client.synchronizeWithTan(reference),
     ).pipe(Effect.map((value) => replyOf(value, () => undefined))),
   canGetBalance: (account: BankAccount): boolean =>
     client.canGetAccountBalance(account),
   balance: (account: BankAccount) =>
-    call(client, 'Balance request', () =>
-      client.getAccountBalance(account),
-    ).pipe(
+    call('Balance request', () => client.getAccountBalance(account)).pipe(
       Effect.map((value) =>
         replyOf(value, (): AccountBalance | undefined => value.balance),
       ),
     ),
   continueBalance: (reference: string) =>
-    call(client, 'Balance approval status request', () =>
+    call('Balance approval status request', () =>
       client.getAccountBalanceWithTan(reference),
     ).pipe(
       Effect.map((value) =>
@@ -273,7 +271,7 @@ const makeSession = (client: FinTSClient) => ({
   // From and to are calendar days in the bank's time zone.
   statements: (account: BankAccount, from: string, to: string) => {
     const format = statementFormat(client, account);
-    return statementCall(client, 'Statement request', () =>
+    return statementCall('Statement request', () =>
       client.getAccountStatements(
         account,
         toFintsDate(from),
@@ -303,7 +301,7 @@ const makeSession = (client: FinTSClient) => ({
     attempt('Transfer cancellation', () => client.cancelTransfer(transferId)),
   continueStatements: (account: BankAccount, reference: string) => {
     const format = statementFormat(client, account);
-    return statementCall(client, 'Statement approval status request', () =>
+    return statementCall('Statement approval status request', () =>
       client.getAccountStatementsWithTan(reference),
     ).pipe(Effect.map((response) => statementsFrom(response, format)));
   },
