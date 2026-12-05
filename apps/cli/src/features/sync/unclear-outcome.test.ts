@@ -214,7 +214,7 @@ describe('a sync whose statement answer is lost', () => {
 });
 
 // lib-fints returns the answer to the order even when a later message of
-// the same dialog got no answer. Kontor fails the request all the same.
+// the same dialog got no answer.
 describe('a bank contact whose later message gets no answer', () => {
   it(
     'fails a sync whose dialog end gets no answer',
