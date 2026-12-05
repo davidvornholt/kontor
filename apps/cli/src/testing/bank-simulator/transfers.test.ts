@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import {
+  buildPain001,
   type CreditTransfer,
   FinTSClient,
   FinTSConfig,
@@ -7,6 +8,7 @@ import {
 } from '@davidvornholt/lib-fints';
 import { bankToday } from '@kontor/archive/dates';
 import { pushTanMediaName, pushTanMethod } from './bank-parameters';
+import { answerCodes, createBankState } from './bank-state';
 import {
   simulatedAccounts,
   simulatedBankCode,
@@ -16,10 +18,8 @@ import {
   simulatedPin,
 } from './fixtures';
 import { type SimulatedBank, startSimulatedBank } from './simulated-bank';
-
-// The simulated bank's transfers, driven with lib-fints directly: what a
-// Sparkasse answers to a transfer with verification of payee, so Kontor's
-// payment path can be built against it.
+import { handleTransfer } from './transfers';
+import type { RequestSegment, ResponseSegment } from './wire';
 
 const currentAccount = '1234567';
 const currentIban = 'DE15370501980001234567';
@@ -115,6 +115,16 @@ describe('a transfer to a payee whose name matches', () => {
     expect(sentSegments().some((segments) => segments.includes('HKVPA'))).toBe(
       false,
     );
+  });
+
+  it('keeps an end-to-end reference with an apostrophe as sent', async () => {
+    await approve(
+      await client.transfer(currentAccount, {
+        ...invoice,
+        endToEndId: "INV'42",
+      }),
+    );
+    expect(bank.transfers[0]?.endToEndId).toBe("INV'42");
   });
 
   it('matches a name that differs only in case and spacing', async () => {
@@ -231,5 +241,93 @@ describe('what the bank refuses', () => {
     expect(first.bankAnswers.map((answer) => answer.code)).toContain(9010);
     expect(first.outcomeUncertain).toBe(false);
     expect(bank.transfers).toHaveLength(0);
+  });
+});
+
+describe('what the bank checks in a transfer message', () => {
+  const state = () =>
+    createBankState({
+      login: simulatedLogin,
+      pin: simulatedPin,
+      bankCode: simulatedBankCode,
+      holder: simulatedHolder,
+      accounts: simulatedAccounts(bankToday(Date.now())),
+      payees: simulatedPayees,
+    });
+  const dialog = () => ({
+    id: 'SIM-DIALOG-1',
+    ready: true,
+    approvedHere: false,
+    forTanMedia: false,
+    continuationApproved: false,
+  });
+  const pain = (name: string) =>
+    buildPain001(
+      { name: simulatedHolder, iban: currentIban, bic: 'COLSDE33XXX' },
+      { ...invoice, name },
+    ).bytes;
+  const request = (
+    order: { readonly name: string; readonly account?: string },
+    first: RequestSegment,
+    hktanFor = 'HKCCS',
+  ): ReadonlyArray<RequestSegment> => [
+    first,
+    {
+      header: { segId: 'HKCCS', segNr: 4 },
+      account: { iban: order.account ?? currentIban, bic: 'COLSDE33XXX' },
+      sepaDescriptor: 'urn:iso:std:iso:20022:tech:xsd:pain.001.001.09',
+      sepaPainMessage: pain(order.name),
+    },
+    {
+      header: { segId: 'HKTAN', segNr: 5 },
+      tanProcess: '4',
+      segId: hktanFor,
+    },
+  ];
+  const hkvpp: RequestSegment = {
+    header: { segId: 'HKVPP', segNr: 3 },
+  };
+  const codes = (segments: ReadonlyArray<ResponseSegment>) =>
+    answerCodes(segments);
+
+  it('refuses an order whose TAN request names another order', () => {
+    const bankState = state();
+    const answer = handleTransfer(
+      bankState,
+      dialog(),
+      request({ name: 'Stadtwerke Köln' }, hkvpp, 'HKSAL'),
+    );
+    expect(codes(answer)).toEqual([9050]);
+    expect(bankState.pending.size).toBe(0);
+  });
+
+  it('authorises a deviation only for the order exactly as checked', () => {
+    const bankState = state();
+    const ownDialog = dialog();
+    const checked = handleTransfer(
+      bankState,
+      ownDialog,
+      request({ name: 'Mallory Betrug GmbH' }, hkvpp),
+    );
+    const [vopId] = checked.flatMap((value) =>
+      value.kind === 'structured' && value.segId === 'HIVPP'
+        ? [value.fields.vopId as string]
+        : [],
+    );
+    expect(vopId).toBeDefined();
+    const hkvpa: RequestSegment = {
+      header: { segId: 'HKVPA', segNr: 3 },
+      vopId,
+    };
+    const otherAccount = handleTransfer(
+      bankState,
+      ownDialog,
+      request(
+        { name: 'Mallory Betrug GmbH', account: 'DE66370501980009876543' },
+        hkvpa,
+      ),
+    );
+    expect(codes(otherAccount)).toEqual([9210]);
+    expect(bankState.pending.size).toBe(0);
   });
 });

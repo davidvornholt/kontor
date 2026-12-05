@@ -96,7 +96,6 @@ export type BankState = {
   readonly log: Array<LoggedMessage>;
 };
 
-// The online transfer limit David keeps set at the bank.
 const defaultTransferLimitCents = 100_000;
 
 export const createBankState = (options: SimulatedBankOptions): BankState => ({
