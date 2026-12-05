@@ -12,7 +12,6 @@ FROM docker.io/oven/bun:1.4.5-alpine AS prod-deps
 WORKDIR /app
 
 COPY package.json bun.lock ./
-COPY patches ./patches
 COPY apps/cli/package.json ./apps/cli/package.json
 COPY apps/web/package.json ./apps/web/package.json
 COPY packages/a11y-testing/package.json ./packages/a11y-testing/package.json
@@ -27,7 +26,6 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
 COPY package.json bun.lock ./
-COPY patches ./patches
 COPY apps/cli/package.json ./apps/cli/package.json
 COPY apps/web/package.json ./apps/web/package.json
 COPY packages/a11y-testing/package.json ./packages/a11y-testing/package.json

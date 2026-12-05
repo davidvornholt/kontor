@@ -4,13 +4,13 @@ Kontor keeps a read-only, append-only archive of David's bank accounts, fetched 
 
 ## FinTS library
 
-Kontor uses [lib-fints](https://github.com/robocode13/lib-fints) 1.5.4, pinned exactly and patched, with python-fints as the fallback.
+Kontor uses [lib-fints](https://github.com/robocode13/lib-fints) through David's fork build [`@davidvornholt/lib-fints`](https://github.com/davidvornholt/lib-fints/blob/dv/FORK.md), pinned exactly, with python-fints as the fallback.
 
 - It runs in the same Bun and TypeScript process as the rest of Kontor, so the bank code shares Effect's error handling, the types and the tests, and the container needs no second runtime.
 - It covers what a Sparkasse needs for phase 1: balances (HKSAL), statements as CAMT (HKCAZ) and MT940 (HKKAZ), touchdown paging (3040), and the decoupled pushTAN flow with status polling.
 - python-fints is older and more widely used against Sparkassen, but it would add a Python runtime and a process boundary for the same features. Switch to it if lib-fints fails against the real bank in a way Kontor can't work around.
 
-`patches/lib-fints@1.5.4.patch` adds what Kontor needs and lib-fints lacks: it lists the TAN media in a dialog of their own (HKTAB), keeps only the active ones, stops a 3040 continuation that repeats its mark, doesn't follow a redirect, and fails a reply that carries no answer. Recreate it on every lib-fints update, and drop each part a release covers.
+The fork build is upstream's latest release plus what Kontor needs and upstream hasn't released: SEPA credit transfers with verification of payee (upstream pull request 50), the TAN media listed in a dialog of their own (HKTAB) with only the active ones kept, and checks that stop a 3040 continuation repeating its mark, don't follow a redirect, and fail a reply that carries no answer. Its workflow merges each upstream release and each change of pull request 50, tests and publishes a new patch version, which reaches Kontor as a Dependabot pull request that the auto-merge lands. When it can't, it opens an issue in the fork, and Kontor stays on the last version. Once an upstream release contains SEPA transfers, Kontor moves back to `lib-fints`, as [FORK.md](https://github.com/davidvornholt/lib-fints/blob/dv/FORK.md) describes.
 
 lib-fints's debug mode logs bank responses, which carry account data. Kontor never enables it.
 

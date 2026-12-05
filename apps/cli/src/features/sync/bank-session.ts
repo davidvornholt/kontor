@@ -1,5 +1,3 @@
-import { toFintsDate } from '@kontor/archive/dates';
-import { Effect, Redacted } from 'effect';
 import {
   type AccountBalance,
   type BankAccount,
@@ -9,7 +7,9 @@ import {
   FinTSConfig,
   type Statement,
   type UPD,
-} from 'lib-fints';
+} from '@davidvornholt/lib-fints';
+import { toFintsDate } from '@kontor/archive/dates';
+import { Effect, Redacted } from 'effect';
 import type { BankCredentials } from './credentials';
 import {
   BankSetupError,
@@ -18,7 +18,7 @@ import {
   StatementParseError,
 } from './errors/errors';
 
-// Kontor's only door to lib-fints, patched as the README describes.
+// Kontor's only door to lib-fints, in the fork build the README describes.
 
 export const productVersion = '0.1';
 

@@ -1,5 +1,5 @@
+import type { BankAccount } from '@davidvornholt/lib-fints';
 import { Effect } from 'effect';
-import type { BankAccount } from 'lib-fints';
 import type { AccountData } from './archive-writes';
 import type { BankAnswer, BankSession, Reply } from './bank-session';
 import type { CallFailure, StatementParseError } from './errors/errors';
