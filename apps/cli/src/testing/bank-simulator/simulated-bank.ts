@@ -158,6 +158,24 @@ const tanProcessOf = (
       | undefined
   )?.tanProcess;
 
+// Messages answered with HTTP 503 before the bank sees them.
+const failsUnheard = (
+  state: BankState,
+  message: ReadonlyArray<RequestSegment>,
+): boolean =>
+  (state.failStatusRequests && tanProcessOf(message) === 'S') ||
+  (state.failingSegment !== undefined &&
+    findSegment(message, state.failingSegment) !== undefined);
+
+const lostRepliesFor = (
+  state: BankState,
+  message: ReadonlyArray<RequestSegment>,
+): LostReplies =>
+  !state.lostRepliesOnlyForStatements ||
+  statementOrders.some((id) => findSegment(message, id) !== undefined)
+    ? state.lostReplies
+    : 'none';
+
 const respond = (
   state: BankState,
   request: ReadonlyArray<RequestSegment>,
@@ -212,6 +230,11 @@ const controlsFor = (state: BankState) => ({
   // front end may; the bank never sees them, so they stay out of the log.
   failStatusRequests: (fail: boolean) => {
     state.failStatusRequests = fail;
+  },
+  // Answer every message that carries this segment with HTTP 503 in the same
+  // way, or none when undefined.
+  failMessagesWith: (segId: string | undefined) => {
+    state.failingSegment = segId;
   },
   // The bank handles every message, counting a wrong PIN as usual, and then
   // its reply goes wrong as LostReplies describes, to every message or only
@@ -269,15 +292,11 @@ export const startSimulatedBank = (options: SimulatedBankOptions) => {
     port: 0,
     fetch: async (request) => {
       const message = decodeRequest(await request.text());
-      if (state.failStatusRequests && tanProcessOf(message) === 'S') {
+      if (failsUnheard(state, message)) {
         return new Response('Service Unavailable', { status: 503 });
       }
       const reply = respond(state, message);
-      const lostReplies =
-        !state.lostRepliesOnlyForStatements ||
-        statementOrders.some((id) => findSegment(message, id) !== undefined)
-          ? state.lostReplies
-          : 'none';
+      const lostReplies = lostRepliesFor(state, message);
       const garbled = () =>
         new Response(encodeBody("HNHBK:1:3+garbled'"), {
           headers: { 'content-type': 'text/plain' },

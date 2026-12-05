@@ -216,3 +216,20 @@ describe('a sync whose statement answer is lost', () => {
     timeoutMs,
   );
 });
+
+// lib-fints returns the answer to the order even when a later message of
+// the same dialog got no answer. Kontor fails the request all the same.
+describe('a bank contact whose later message gets no answer', () => {
+  it(
+    'fails a sync whose dialog end gets no answer',
+    async () => {
+      expect(await login()).toBe('ok');
+      harness.bank.controls.failMessagesWith('HKEND');
+      const report = await harness.run(runSync());
+      harness.bank.controls.failMessagesWith(undefined);
+      expect(report.outcome).toBe('error');
+      expect(report.message).toContain('503');
+    },
+    timeoutMs,
+  );
+});

@@ -83,6 +83,7 @@ export type BankState = {
   rejectApprovals: boolean;
   statementsNeedApproval: boolean;
   failStatusRequests: boolean;
+  failingSegment: string | undefined;
   lostReplies: LostReplies;
   // Whether lostReplies applies to every message or only to statement orders.
   lostRepliesOnlyForStatements: boolean;
@@ -121,6 +122,7 @@ export const createBankState = (options: SimulatedBankOptions): BankState => ({
   rejectApprovals: false,
   statementsNeedApproval: false,
   failStatusRequests: false,
+  failingSegment: undefined,
   lostReplies: 'none',
   lostRepliesOnlyForStatements: false,
   withheld: [],
