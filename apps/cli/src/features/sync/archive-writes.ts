@@ -193,29 +193,55 @@ const writeAccount = Effect.fn('writeAccount')(function* (
           )
           returning id
         `;
-  const rows = data.transactions.map((record) => ({
-    accountId,
-    fingerprint: record.fingerprint,
-    occurrence: record.occurrence,
-    bookingDate: record.bookingDate,
-    valueDate: record.valueDate,
-    amountCents: record.amountCents.toString(),
-    currency: record.currency,
-    counterpartyName: record.counterpartyName,
-    counterpartyIban: record.counterpartyIban,
-    counterpartyBic: record.counterpartyBic,
-    remittance: record.remittance,
-    endToEndReference: record.endToEndReference,
-    mandateReference: record.mandateReference,
-    creditorId: record.creditorId,
-    bankReference: record.bankReference,
-    customerReference: record.customerReference,
-    bookingText: record.bookingText,
-    transactionCode: record.transactionCode,
-    sourceFormat: record.sourceFormat,
-    raw: JSON.stringify(record.raw),
-    syncRunId: runId,
-  }));
+  // Bookings archived under the fingerprint lib-fints 1.5.3 gave them; see
+  // legacyBookingDate in mapping.ts.
+  const legacy = data.transactions.flatMap((record) =>
+    record.legacy === null ? [] : [record.legacy.fingerprint],
+  );
+  const archivedLegacy =
+    legacy.length === 0
+      ? []
+      : yield* sql<{
+          readonly fingerprint: string;
+          readonly occurrence: number;
+        }>`
+          select fingerprint, occurrence from bank_transaction
+          where account_id = ${accountId} and fingerprint in ${sql.in(legacy)}
+        `;
+  const legacyKeys = new Set(
+    archivedLegacy.map((row) => `${row.fingerprint}:${row.occurrence}`),
+  );
+  const rows = data.transactions
+    .filter(
+      (record) =>
+        record.legacy === null ||
+        !legacyKeys.has(
+          `${record.legacy.fingerprint}:${record.legacy.occurrence}`,
+        ),
+    )
+    .map((record) => ({
+      accountId,
+      fingerprint: record.fingerprint,
+      occurrence: record.occurrence,
+      bookingDate: record.bookingDate,
+      valueDate: record.valueDate,
+      amountCents: record.amountCents.toString(),
+      currency: record.currency,
+      counterpartyName: record.counterpartyName,
+      counterpartyIban: record.counterpartyIban,
+      counterpartyBic: record.counterpartyBic,
+      remittance: record.remittance,
+      endToEndReference: record.endToEndReference,
+      mandateReference: record.mandateReference,
+      creditorId: record.creditorId,
+      bankReference: record.bankReference,
+      customerReference: record.customerReference,
+      bookingText: record.bookingText,
+      transactionCode: record.transactionCode,
+      sourceFormat: record.sourceFormat,
+      raw: JSON.stringify(record.raw),
+      syncRunId: runId,
+    }));
   // In chunks, to stay below PostgreSQL's limit on query parameters when a
   // login fetches years of history.
   const added = yield* Effect.forEach(

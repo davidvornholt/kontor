@@ -34,6 +34,12 @@ export type BalanceRecord = {
 
 export type TransactionRecord = {
   readonly fingerprint: string;
+  // The fingerprint and occurrence lib-fints 1.5.3 gave this booking, when
+  // the fingerprint differs.
+  readonly legacy: {
+    readonly fingerprint: string;
+    readonly occurrence: number;
+  } | null;
   readonly occurrence: number;
   readonly bookingDate: string;
   readonly valueDate: string;
@@ -100,6 +106,19 @@ export const balanceRecord = (
 const rawOf = (transaction: Transaction): unknown =>
   JSON.parse(JSON.stringify(transaction));
 
+// An MT940 entry date has no year. lib-fints up to 1.5.3 took the value
+// date's year, or the year before when the entry's month came after the value
+// date's; 1.5.4 takes the year nearest the value date. Bookings archived
+// before keep the old year in their fingerprint, so the archive writes skip
+// a booking archived under the old one.
+const legacyBookingDate = (bookingDate: string, valueDate: string): string => {
+  const [valueYear = 0, valueMonth = 0] = valueDate.split('-').map(Number);
+  const [, month = 0, day = 0] = bookingDate.split('-').map(Number);
+  const year = month <= valueMonth ? valueYear : valueYear - 1;
+  // Date.UTC rolls 29 February over to 1 March as lib-fints's Date did.
+  return new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
+};
+
 const transactionRecord = (
   transaction: Transaction,
   currency: string,
@@ -112,15 +131,24 @@ const transactionRecord = (
   const amountCents = centsFromNumber(transaction.amount);
   const counterpartyIban = text(transaction.remoteAccountNumber);
   const remittance = text(transaction.purpose);
+  const identity = {
+    bookingDate,
+    valueDate,
+    amountCents,
+    currency,
+    counterpartyIban,
+    remittance,
+  };
+  const legacyDate =
+    sourceFormat === 'mt940' && validDate(transaction.entryDate)
+      ? legacyBookingDate(bookingDate, valueDate)
+      : bookingDate;
   return {
-    fingerprint: fingerprintOf({
-      bookingDate,
-      valueDate,
-      amountCents,
-      currency,
-      counterpartyIban,
-      remittance,
-    }),
+    fingerprint: fingerprintOf(identity),
+    legacyFingerprint:
+      legacyDate === bookingDate
+        ? null
+        : fingerprintOf({ ...identity, bookingDate: legacyDate }),
     bookingDate,
     valueDate,
     amountCents,
@@ -148,8 +176,8 @@ export const transactionRecords = (
   statements: ReadonlyArray<Statement>,
   account: AccountRecord,
   sourceFormat: StatementFormat,
-): ReadonlyArray<TransactionRecord> =>
-  withOccurrences(
+): ReadonlyArray<TransactionRecord> => {
+  const records = withOccurrences(
     statements.flatMap((statement) =>
       statement.transactions.map((transaction) =>
         transactionRecord(
@@ -160,19 +188,21 @@ export const transactionRecords = (
       ),
     ),
   );
-
-const recordKey = (record: TransactionRecord): string =>
-  `${record.fingerprint}:${record.occurrence}`;
-
-// Joins the records of several requests over overlapping days.
-export const mergeTransactionRecords = (
-  batches: ReadonlyArray<ReadonlyArray<TransactionRecord>>,
-): ReadonlyArray<TransactionRecord> => {
-  const byKey = new Map<string, TransactionRecord>();
-  for (const record of batches.flat()) {
-    if (!byKey.has(recordKey(record))) {
-      byKey.set(recordKey(record), record);
-    }
-  }
-  return [...byKey.values()];
+  // Numbered among the fingerprints lib-fints 1.5.3 gave, as it was then:
+  // two bookings can share one, such as 29 February and 1 March.
+  const legacyOccurrences = withOccurrences(
+    records.map((record) => ({
+      fingerprint: record.legacyFingerprint ?? record.fingerprint,
+    })),
+  );
+  return records.map(({ legacyFingerprint, ...record }, index) => ({
+    ...record,
+    legacy:
+      legacyFingerprint === null
+        ? null
+        : {
+            fingerprint: legacyFingerprint,
+            occurrence: legacyOccurrences[index]?.occurrence ?? 0,
+          },
+  }));
 };

@@ -19,15 +19,24 @@ import {
 // continuation mark, as a Sparkasse does for long date ranges.
 
 // How the bank answers a statement order that carries a continuation mark:
-// with the next page, with a refusal, or with the same mark again, as a bank
-// stuck on one page would.
-export type ContinuationAnswer = 'next-page' | 'refusal' | 'same-mark';
+// with the next page, with a refusal, with the same mark again, as a bank
+// stuck on one page would, or with a request for approval before the next
+// page, once per dialog.
+export type ContinuationAnswer =
+  | 'next-page'
+  | 'refusal'
+  | 'same-mark'
+  | 'approval';
+
+// Statements of this format arrive in a shape lib-fints cannot parse.
+export type BrokenStatements = 'none' | 'camt' | 'mt940';
 
 export type OrderContext = {
   readonly bankCode: string;
   readonly today: string;
   readonly pageSize: number;
   readonly continuations: ContinuationAnswer;
+  readonly brokenStatements: BrokenStatements;
   readonly accounts: ReadonlyArray<SimulatedAccount>;
 };
 
@@ -139,6 +148,52 @@ const inRange = (
       left.bookingDate.localeCompare(right.bookingDate),
     );
 
+// One page of statements in the order's format.
+const statementSegment = (
+  context: OrderContext,
+  segId: StatementRequest['segId'],
+  page: {
+    readonly account: SimulatedAccount;
+    readonly portion: ReadonlyArray<SimulatedTransaction>;
+    readonly page: number;
+    readonly from: string;
+    readonly to: string;
+  },
+): ResponseSegment => {
+  const { account, portion, from, to } = page;
+  if (segId === 'HKCAZ') {
+    return segment('HICAZ', 1, {
+      account: { iban: account.iban, bic: account.bic },
+      camtDescriptor: camtFormat,
+      bookedTransactions: [
+        context.brokenStatements === 'camt'
+          ? '<Document><BkToCstmrAcctRpt>'
+          : camtDocument({
+              account,
+              transactions: portion,
+              reportId: `SIM-${account.accountNumber}-${page.page + 1}`,
+              from,
+              to,
+            }),
+      ],
+    });
+  }
+  return segment('HIKAZ', 7, {
+    bookedTransactions:
+      context.brokenStatements === 'mt940'
+        ? // An opening balance without its date.
+          ':20:STARTUMS\r\n:25:x\r\n:28C:1\r\n:60F:C\r\n-'
+        : mt940Document({
+            account,
+            bankCode: context.bankCode,
+            transactions: portion,
+            statementNumber: page.page + 1,
+            from,
+            to,
+          }),
+  });
+};
+
 export const statementOrder = (
   context: OrderContext,
   request: StatementRequest,
@@ -179,31 +234,13 @@ export const statementOrder = (
         },
       ]
     : [done];
-  const data =
-    request.segId === 'HKCAZ'
-      ? segment('HICAZ', 1, {
-          account: { iban: account.iban, bic: account.bic },
-          camtDescriptor: camtFormat,
-          bookedTransactions: [
-            camtDocument({
-              account,
-              transactions: portion,
-              reportId: `SIM-${account.accountNumber}-${page + 1}`,
-              from,
-              to,
-            }),
-          ],
-        })
-      : segment('HIKAZ', 7, {
-          bookedTransactions: mt940Document({
-            account,
-            bankCode: context.bankCode,
-            transactions: portion,
-            statementNumber: page + 1,
-            from,
-            to,
-          }),
-        });
+  const data = statementSegment(context, request.segId, {
+    account,
+    portion,
+    page,
+    from,
+    to,
+  });
   return { answers, segments: [data] };
 };
 

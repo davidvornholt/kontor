@@ -18,15 +18,7 @@ import {
   StatementParseError,
 } from './errors/errors';
 
-// Kontor's only door to lib-fints. Every call runs with console output
-// captured: lib-fints reports a statement it could not parse only through
-// console.warn (and then returns no transactions), and dumps whole bank
-// responses to console.error when one does not decode. Kontor turns the
-// first into an error and keeps the second out of its logs. lib-fints's
-// debug mode, which logs requests including the PIN, is never enabled.
-// patches/lib-fints@1.5.3.patch bounds the 3040 continuation lib-fints
-// follows, turns a refused portion into a refused request, and adds
-// getTanMedia, which lists the TAN devices without a TAN method.
+// Kontor's only door to lib-fints, patched as the README describes.
 
 export const productVersion = '0.1';
 
@@ -55,25 +47,7 @@ export type StatementFormat = 'camt' | 'mt940';
 export type FetchedStatements = {
   readonly format: StatementFormat;
   readonly statements: ReadonlyArray<Statement>;
-  // The bank had more bookings than it sent. lib-fints follows a 3040
-  // continuation itself, except in the response to an approved order.
-  readonly truncated: boolean;
 };
-
-const continuationCode = 3040;
-
-const consoleMethods = [
-  'log',
-  'info',
-  'warn',
-  'error',
-  'debug',
-  'trace',
-] as const;
-
-const parseFailurePattern = /^(?:CAMT|MT940) parsing failed/u;
-
-const trailingColon = /:\s*$/u;
 
 // Long enough to say what went wrong, too short to carry a whole response.
 const maxErrorLength = 160;
@@ -91,44 +65,36 @@ const errorText = (value: unknown): string =>
     maxErrorLength,
   );
 
-type Captured = { readonly parseFailures: Array<string> };
-
-const withCapturedConsole = async <A>(
-  run: () => Promise<A>,
-): Promise<{ readonly value: A; readonly captured: Captured }> => {
-  // biome-ignore lint/suspicious/noConsole: Kontor saves lib-fints's console methods to replace them during a bank call, which catches parse failures and keeps bank responses out of its logs.
-  const saved = consoleMethods.map((name) => [name, console[name]] as const);
-  const captured: Captured = { parseFailures: [] };
-  for (const name of consoleMethods) {
-    console[name] = (...args: ReadonlyArray<unknown>) => {
-      const [first, second] = args;
-      if (typeof first === 'string' && parseFailurePattern.test(first)) {
-        captured.parseFailures.push(
-          `${first.replace(trailingColon, '')}: ${errorText(second)}`,
-        );
-      }
-    };
-  }
-  try {
-    return { value: await run(), captured };
-  } finally {
-    for (const [name, method] of saved) {
-      console[name] = method;
-    }
-  }
-};
-
 const call = <A>(
   label: string,
   run: () => Promise<A>,
-): Effect.Effect<
-  { readonly value: A; readonly captured: Captured },
-  CallFailure
-> =>
+): Effect.Effect<A, CallFailure> =>
   Effect.tryPromise({
-    try: () => withCapturedConsole(run),
+    try: run,
     catch: (cause) =>
       callFailure(`${label} failed: ${errorText(cause)}`, cause),
+  });
+
+// lib-fints throws what its statement parsers throw: a CamtParsingError, or
+// a SyntaxError from its MT940 tokenizer. Nothing else in a statement call
+// throws either, and both come after the bank sent statements, so after it
+// took the PIN. Any other failure stays a CallFailure.
+const isStatementParseFailure = (cause: unknown): boolean =>
+  cause instanceof SyntaxError ||
+  (cause instanceof Error && cause.name === 'CamtParsingError');
+
+const statementCall = <A>(
+  label: string,
+  run: () => Promise<A>,
+): Effect.Effect<A, CallFailure | StatementParseError> =>
+  Effect.tryPromise({
+    try: run,
+    catch: (cause) =>
+      isStatementParseFailure(cause)
+        ? new StatementParseError({
+            message: `${label}: the bank's statements could not be read: ${errorText(cause)}`,
+          })
+        : callFailure(`${label} failed: ${errorText(cause)}`, cause),
   });
 
 const answersOf = (response: ClientResponse): ReadonlyArray<BankAnswer> =>
@@ -256,31 +222,10 @@ const statementFormat = (
     : 'mt940';
 
 const statementsFrom = (
-  label: string,
-  result: {
-    readonly value: { readonly statements: Array<Statement> } & ClientResponse;
-    readonly captured: Captured;
-  },
+  response: { readonly statements: Array<Statement> } & ClientResponse,
   format: StatementFormat,
-  afterApproval: boolean,
-): Effect.Effect<Reply<FetchedStatements>, StatementParseError> =>
-  result.captured.parseFailures.length > 0
-    ? Effect.fail(
-        new StatementParseError({
-          message: `${label}: ${result.captured.parseFailures.join('; ')}`,
-        }),
-      )
-    : Effect.succeed(
-        replyOf(result.value, () => ({
-          format,
-          statements: result.value.statements,
-          truncated:
-            afterApproval &&
-            result.value.bankAnswers.some(
-              (answer) => answer.code === continuationCode,
-            ),
-        })),
-      );
+): Reply<FetchedStatements> =>
+  replyOf(response, () => ({ format, statements: response.statements }));
 
 export type BankSession = ReturnType<typeof makeSession>;
 
@@ -318,23 +263,23 @@ const makeSession = (client: FinTSClient) => ({
     client.config.tanMediaName === undefined,
   tanMedia: () =>
     call('TAN media request', () => client.getTanMedia()).pipe(
-      Effect.map(({ value }) =>
+      Effect.map((value) =>
         replyOf(value, (): ReadonlyArray<string> => value.tanMediaList ?? []),
       ),
     ),
   synchronize: () =>
     call('Dialog initialisation', () => client.synchronize()).pipe(
-      Effect.map(({ value }) => replyOf(value, () => undefined)),
+      Effect.map((value) => replyOf(value, () => undefined)),
     ),
   continueSynchronize: (reference: string) =>
     call('Approval status request', () =>
       client.synchronizeWithTan(reference),
-    ).pipe(Effect.map(({ value }) => replyOf(value, () => undefined))),
+    ).pipe(Effect.map((value) => replyOf(value, () => undefined))),
   canGetBalance: (account: BankAccount): boolean =>
     client.canGetAccountBalance(account),
   balance: (account: BankAccount) =>
     call('Balance request', () => client.getAccountBalance(account)).pipe(
-      Effect.map(({ value }) =>
+      Effect.map((value) =>
         replyOf(value, (): AccountBalance | undefined => value.balance),
       ),
     ),
@@ -342,7 +287,7 @@ const makeSession = (client: FinTSClient) => ({
     call('Balance approval status request', () =>
       client.getAccountBalanceWithTan(reference),
     ).pipe(
-      Effect.map(({ value }) =>
+      Effect.map((value) =>
         replyOf(value, (): AccountBalance | undefined => value.balance),
       ),
     ),
@@ -351,28 +296,20 @@ const makeSession = (client: FinTSClient) => ({
   // From and to are calendar days in the bank's time zone.
   statements: (account: BankAccount, from: string, to: string) => {
     const format = statementFormat(client, account);
-    return call('Statement request', () =>
+    return statementCall('Statement request', () =>
       client.getAccountStatements(
         account,
         toFintsDate(from),
         toFintsDate(to),
         true,
       ),
-    ).pipe(
-      Effect.flatMap((result) =>
-        statementsFrom('Statement request', result, format, false),
-      ),
-    );
+    ).pipe(Effect.map((response) => statementsFrom(response, format)));
   },
   continueStatements: (account: BankAccount, reference: string) => {
     const format = statementFormat(client, account);
-    return call('Statement approval status request', () =>
+    return statementCall('Statement approval status request', () =>
       client.getAccountStatementsWithTan(reference),
-    ).pipe(
-      Effect.flatMap((result) =>
-        statementsFrom('Statement request', result, format, true),
-      ),
-    );
+    ).pipe(Effect.map((response) => statementsFrom(response, format)));
   },
 });
 

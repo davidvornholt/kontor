@@ -30,6 +30,6 @@
     "postgresVersion": "18"
   },
   "patchedDependencies": {
-    "lib-fints@1.5.3": "patches/lib-fints@1.5.3.patch"
+    "lib-fints@1.5.4": "patches/lib-fints@1.5.4.patch"
   }
 }

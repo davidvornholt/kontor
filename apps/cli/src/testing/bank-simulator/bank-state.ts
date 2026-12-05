@@ -4,7 +4,11 @@ import {
   defaultTanMedia,
   type SimulatedTanMedium,
 } from './bank-parameters';
-import type { ContinuationAnswer, OrderContext } from './orders';
+import type {
+  BrokenStatements,
+  ContinuationAnswer,
+  OrderContext,
+} from './orders';
 import type { SimulatedAccount } from './statements';
 import type { Answer, RequestSegment, ResponseSegment } from './wire';
 
@@ -37,6 +41,8 @@ export type Dialog = {
   approvedHere: boolean;
   // Opened only to list the TAN media, which it serves without an approval.
   forTanMedia: boolean;
+  // A continuation was approved in this dialog.
+  continuationApproved: boolean;
 };
 
 // What happens to the bank's reply after it handled a message: it arrives;
@@ -66,6 +72,7 @@ export type BankState = {
   accounts: ReadonlyArray<SimulatedAccount>;
   pageSize: number;
   continuations: ContinuationAnswer;
+  brokenStatements: BrokenStatements;
   approvalGrantedAt: Date | undefined;
   wrongPinsInARow: number;
   locked: boolean;
@@ -95,6 +102,7 @@ export const createBankState = (options: SimulatedBankOptions): BankState => ({
   accounts: [...options.accounts],
   pageSize: options.pageSize ?? 50,
   continuations: 'next-page',
+  brokenStatements: 'none',
   approvalGrantedAt: undefined,
   wrongPinsInARow: 0,
   locked: false,
@@ -124,6 +132,7 @@ export const orderContext = (state: BankState): OrderContext => ({
   today: bankDay(state),
   pageSize: state.pageSize,
   continuations: state.continuations,
+  brokenStatements: state.brokenStatements,
   accounts: state.accounts,
 });
 

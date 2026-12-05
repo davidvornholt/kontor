@@ -177,7 +177,7 @@ export const initDialog = (
 
 // Statements reaching past the 90-day exemption need an approval unless
 // the dialog's own initialisation was approved; a continuation of an order
-// already answered needs none.
+// already answered needs none, unless the bank is set to ask for one.
 const statementResponse = (
   state: BankState,
   dialog: Dialog,
@@ -188,16 +188,21 @@ const statementResponse = (
   const result = () =>
     orderResponse(statementOrder(orderContext(state), statement), order.segNr);
   const hktan = findSegment(request, 'HKTAN');
+  const continuation = statement.continuationMark !== undefined;
   const needsApproval =
     hktan !== undefined &&
-    statement.continuationMark === undefined &&
-    !dialog.approvedHere &&
-    (state.statementsNeedApproval ||
-      reachesBeyondExemption(orderContext(state), statement));
+    (continuation
+      ? state.continuations === 'approval' && !dialog.continuationApproved
+      : !dialog.approvedHere &&
+        (state.statementsNeedApproval ||
+          reachesBeyondExemption(orderContext(state), statement)));
   return needsApproval
     ? requestApproval(state, dialog, 'order', {
         tanRefSegNr: hktan.header.segNr,
-        result,
+        result: () => {
+          dialog.continuationApproved ||= continuation;
+          return result();
+        },
       })
     : result();
 };
