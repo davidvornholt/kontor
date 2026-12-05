@@ -14,6 +14,7 @@ import {
   simulatedBankCode,
   simulatedHolder,
   simulatedLogin,
+  simulatedPayees,
   simulatedPin,
 } from './bank-simulator/fixtures';
 import {
@@ -75,6 +76,7 @@ export const startHarness = async (
     bankCode: simulatedBankCode,
     holder: simulatedHolder,
     accounts: simulatedAccounts(bankToday(Date.now())),
+    payees: simulatedPayees,
     now,
     ...(options.pageSize === undefined ? {} : { pageSize: options.pageSize }),
   });

@@ -1,11 +1,14 @@
 import { addDays } from '@kontor/archive/dates';
 import type { SimulatedAccount, SimulatedTransaction } from './statements';
+import type { SimulatedPayee } from './transfers';
 
 // David's simulated accounts: a current account with CAMT statements and a
 // savings account the bank offers only MT940 for. Bookings reach back 150
 // days, so a first fetch of 85 days leaves older ones for a deep-history
 // login, and include the cases Kontor must keep apart: two identical card
-// payments on one day, umlauts, Amazon and PayPal payments, a refund.
+// payments on one day, umlauts, Amazon and PayPal payments, a refund. Every
+// IBAN carries valid check digits, because lib-fints checks them before a
+// transfer.
 
 export const simulatedLogin = 'david.sim';
 export const simulatedPin = '24680';
@@ -45,7 +48,7 @@ const currentAccountBookings = (today: string): Array<SimulatedTransaction> => [
   booking(today, 120, -8999, {
     counterpartyName: 'Stadtwerke Köln',
     remittance: 'Abschlag Strom Juni',
-    counterpartyIban: 'DE44370501980001802057',
+    counterpartyIban: 'DE02370501980001802057',
     mandateReference: 'SWK-4711',
     creditorId: 'DE98ZZZ09999999999',
     endToEndReference: 'SWK-2026-06',
@@ -92,7 +95,7 @@ const currentAccountBookings = (today: string): Array<SimulatedTransaction> => [
 
 export const simulatedAccounts = (today: string): Array<SimulatedAccount> => [
   {
-    iban: 'DE02370501980001234567',
+    iban: 'DE15370501980001234567',
     bic: 'COLSDE33XXX',
     accountNumber: '1234567',
     product: 'Giro Komfort',
@@ -103,7 +106,7 @@ export const simulatedAccounts = (today: string): Array<SimulatedAccount> => [
     transactions: currentAccountBookings(today),
   },
   {
-    iban: 'DE68370501980009876543',
+    iban: 'DE66370501980009876543',
     bic: 'COLSDE33XXX',
     accountNumber: '9876543',
     product: 'S-Sparkonto',
@@ -114,15 +117,23 @@ export const simulatedAccounts = (today: string): Array<SimulatedAccount> => [
       booking(today, 60, 10_000, {
         counterpartyName: 'David Vornholt',
         remittance: 'Sparrate',
-        counterpartyIban: 'DE02370501980001234567',
+        counterpartyIban: 'DE15370501980001234567',
         counterpartyBic: 'COLSDE33XXX',
       }),
       booking(today, 30, 10_000, {
         counterpartyName: 'David Vornholt',
         remittance: 'Sparrate',
-        counterpartyIban: 'DE02370501980001234567',
+        counterpartyIban: 'DE15370501980001234567',
         counterpartyBic: 'COLSDE33XXX',
       }),
     ],
   },
+];
+
+// The names the payees' banks hold for their IBANs. Stadtwerke Köln was paid
+// before; the Hausverwaltung was not. A payee whose IBAN is missing here gets
+// "check not possible".
+export const simulatedPayees: ReadonlyArray<SimulatedPayee> = [
+  { iban: 'DE02370501980001802057', name: 'Stadtwerke Köln' },
+  { iban: 'DE02120300000000202051', name: 'Hausverwaltung Sonnenschein GmbH' },
 ];

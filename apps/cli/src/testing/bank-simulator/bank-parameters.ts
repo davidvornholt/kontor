@@ -4,10 +4,11 @@ import { type ResponseSegment, rawSegment, segment } from './wire';
 // The bank and user parameter data a Sparkasse sends at dialog
 // initialisation, reduced to what Kontor uses: balances (HKSAL), CAMT and
 // MT940 statements (HKCAZ, HKKAZ), SEPA account details (HKSPA), TAN media
-// (HKTAB), and two TAN methods, chipTAN and the decoupled S-pushTAN.
+// (HKTAB), SEPA transfers (HKCCS) with verification of payee (HKVPP, HKVPA),
+// and two TAN methods, chipTAN and the decoupled S-pushTAN.
 
-export const bankParameterVersion = 12;
-export const userParameterVersion = 4;
+export const bankParameterVersion = 13;
+export const userParameterVersion = 5;
 
 export const chipTanMethod = 912;
 export const pushTanMethod = 923;
@@ -15,6 +16,8 @@ export const pushTanMethod = 923;
 export const pushTanMediaName = 'Mein iPhone';
 
 export const camtFormat = 'urn:iso:std:iso:20022:tech:xsd:camt.052.001.08';
+
+const vopReportFormat = 'urn:iso:std:iso:20022:tech:xsd:pain.002.001.10';
 
 // The status-poll timing the bank asks for. Zero keeps tests fast; a real
 // Sparkasse asks for a few seconds.
@@ -35,6 +38,10 @@ const transactionParameters = (
     secClass: 1,
     params,
   });
+
+// A parameter segment with no transaction-specific parameters.
+const plainParameters = (segId: string) =>
+  segment(segId, 1, { maxTrans: 1, minSigs: 1, secClass: 1 });
 
 const tanMethod = (options: {
   readonly secFunc: number;
@@ -105,6 +112,9 @@ export const bankParameterSegments = (options: {
       { transId: 'HKSPA', tanRequired: false },
       { transId: 'HKTAB', tanRequired: false },
       { transId: 'HKTAN', tanRequired: false },
+      { transId: 'HKCCS', tanRequired: true },
+      { transId: 'HKVPP', tanRequired: false },
+      { transId: 'HKVPA', tanRequired: false },
     ],
   }),
   transactionParameters('HITANS', 7, {
@@ -151,6 +161,19 @@ export const bankParameterSegments = (options: {
     reservedPurposePositions: 0,
     supportedSepaFormats: ['urn:iso:std:iso:20022:tech:xsd:pain.001.001.09'],
   }),
+  plainParameters('HICCSS'),
+  // Verification of payee is required for single transfers, and the bank
+  // answers with a single result rather than a pain.002 report.
+  transactionParameters('HIVPPS', 1, {
+    maxOptInTransactions: 1,
+    noticeStructured: false,
+    reportDelivery: 'V',
+    batchWithSingleOrderAllowed: false,
+    entryCountAllowed: false,
+    supportedReportFormats: vopReportFormat,
+    vopRequiredTransactions: ['HKCCS'],
+  }),
+  plainParameters('HIVPAS'),
 ];
 
 // One HIUPD per account. An account the bank offers only MT940 for lacks
@@ -186,6 +209,7 @@ export const userParameterSegments = (options: {
           : []),
         { transId: 'HKKAZ', numSignatures: 1 },
         { transId: 'HKSPA', numSignatures: 1 },
+        { transId: 'HKCCS', numSignatures: 1 },
       ],
     }),
   ),
