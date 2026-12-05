@@ -68,52 +68,27 @@ const errorText = (value: unknown): string =>
 // lib-fints reports a failed exchange with the bank (a network error, a
 // timeout, a failing HTTP status, an unreadable answer) and an answer it
 // could not process (statements that do not parse) as a response with
-// `success: false` and an `error`, instead of throwing. It keeps each
-// response of a dialog under the segment it answers, and a call returns only
-// the one for its order, or for the login in synchronize(), even when a later
-// message of the same dialog, such as the SEPA account details or the dialog
-// end, failed. So every response of the dialog is checked, and the first
-// error is thrown as its original error, which fails the request like any
-// other. Read as a reply, a failed response would pass for a refusal or for
-// an account without bookings.
-type DialogResponses = {
-  readonly currentDialog?: {
-    readonly responses?: ReadonlyMap<string, ClientResponse>;
-  };
-};
-
-const dialogError = (client: FinTSClient): ClientResponse['error'] => {
-  // The dialog is private to lib-fints. Should a release move it, every call
-  // fails here, and so do the tests, instead of failures going unnoticed.
-  const responses = (client as unknown as DialogResponses).currentDialog
-    ?.responses;
-  if (responses === undefined) {
-    throw new Error("lib-fints's dialog responses could not be read");
-  }
-  return [...responses.values()].find(
-    (response) => response.error !== undefined,
-  )?.error;
-};
-
+// `success: false` and an `error`, instead of throwing, also when a later
+// message of the same dialog failed, such as the SEPA account details or the
+// dialog end. The error is thrown as its original error, which fails the
+// request like any other. Read as a reply, a failed response would pass for a
+// refusal or for an account without bookings.
 const unlessFailed = async <A extends ClientResponse>(
-  client: FinTSClient,
   run: () => Promise<A>,
 ): Promise<A> => {
   const response = await run();
-  const error = response.error ?? dialogError(client);
-  if (error !== undefined) {
-    throw error.cause ?? new Error(error.message);
+  if (response.error !== undefined) {
+    throw response.error.cause ?? new Error(response.error.message);
   }
   return response;
 };
 
 const call = <A extends ClientResponse>(
-  client: FinTSClient,
   label: string,
   run: () => Promise<A>,
 ): Effect.Effect<A, CallFailure> =>
   Effect.tryPromise({
-    try: () => unlessFailed(client, run),
+    try: () => unlessFailed(run),
     catch: (cause) =>
       callFailure(`${label} failed: ${errorText(cause)}`, cause),
   });
@@ -128,12 +103,11 @@ const isStatementParseFailure = (cause: unknown): boolean =>
   (cause instanceof Error && cause.name === 'CamtParsingError');
 
 const statementCall = <A extends ClientResponse>(
-  client: FinTSClient,
   label: string,
   run: () => Promise<A>,
 ): Effect.Effect<A, CallFailure | StatementParseError> =>
   Effect.tryPromise({
-    try: () => unlessFailed(client, run),
+    try: () => unlessFailed(run),
     catch: (cause) =>
       isStatementParseFailure(cause)
         ? new StatementParseError({
@@ -307,31 +281,29 @@ const makeSession = (client: FinTSClient) => ({
     client.config.selectedTanMethod?.tanMediaRequirement === tanMediaRequired &&
     client.config.tanMediaName === undefined,
   tanMedia: () =>
-    call(client, 'TAN media request', () => client.getTanMedia()).pipe(
+    call('TAN media request', () => client.getTanMedia()).pipe(
       Effect.map((value) =>
         replyOf(value, (): ReadonlyArray<string> => value.tanMediaList ?? []),
       ),
     ),
   synchronize: () =>
-    call(client, 'Dialog initialisation', () => client.synchronize()).pipe(
+    call('Dialog initialisation', () => client.synchronize()).pipe(
       Effect.map((value) => replyOf(value, () => undefined)),
     ),
   continueSynchronize: (reference: string) =>
-    call(client, 'Approval status request', () =>
+    call('Approval status request', () =>
       client.synchronizeWithTan(reference),
     ).pipe(Effect.map((value) => replyOf(value, () => undefined))),
   canGetBalance: (account: BankAccount): boolean =>
     client.canGetAccountBalance(account),
   balance: (account: BankAccount) =>
-    call(client, 'Balance request', () =>
-      client.getAccountBalance(account),
-    ).pipe(
+    call('Balance request', () => client.getAccountBalance(account)).pipe(
       Effect.map((value) =>
         replyOf(value, (): AccountBalance | undefined => value.balance),
       ),
     ),
   continueBalance: (reference: string) =>
-    call(client, 'Balance approval status request', () =>
+    call('Balance approval status request', () =>
       client.getAccountBalanceWithTan(reference),
     ).pipe(
       Effect.map((value) =>
@@ -343,7 +315,7 @@ const makeSession = (client: FinTSClient) => ({
   // From and to are calendar days in the bank's time zone.
   statements: (account: BankAccount, from: string, to: string) => {
     const format = statementFormat(client, account);
-    return statementCall(client, 'Statement request', () =>
+    return statementCall('Statement request', () =>
       client.getAccountStatements(
         account,
         toFintsDate(from),
@@ -354,7 +326,7 @@ const makeSession = (client: FinTSClient) => ({
   },
   continueStatements: (account: BankAccount, reference: string) => {
     const format = statementFormat(client, account);
-    return statementCall(client, 'Statement approval status request', () =>
+    return statementCall('Statement approval status request', () =>
       client.getAccountStatementsWithTan(reference),
     ).pipe(Effect.map((response) => statementsFrom(response, format)));
   },
