@@ -377,6 +377,8 @@ describe('a payment whose bank answer is lost', () => {
     const { result } = await approve(payment);
     harness.bank.controls.failStatusRequests(false);
     expect(result.status).toBe('outcome_unclear');
+    // The payee check of lib-fints's answer, which a thrown error would lack.
+    expect(result.verificationOfPayee?.result).toBe('match');
     expect(harness.bank.transfers.length).toBe(transfers);
     expect((await status()).approvalNeeded).toBe(false);
   });

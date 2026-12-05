@@ -50,13 +50,21 @@ const decodedReplyErrors = [
   'Bank still announces more data (code 3040) after',
 ];
 
+// The transfer steps throw lib-fints's BankCommunicationError, with the
+// connection's error as its cause.
+const connectionError = (cause: Error): Error =>
+  cause.name === 'BankCommunicationError' && cause.cause instanceof Error
+    ? cause.cause
+    : cause;
+
 // Any other failure may come after the bank received the request, without
 // Kontor learning what the bank made of it.
 export const callFailure = (message: string, cause: unknown): CallFailure => {
   if (!(cause instanceof Error)) {
     return new BankCallError({ message });
   }
-  if ('code' in cause && notSentCodes.has(cause.code)) {
+  const connection = connectionError(cause);
+  if ('code' in connection && notSentCodes.has(connection.code)) {
     return new BankUnreachableError({ message });
   }
   if (decodedReplyErrors.some((start) => cause.message.startsWith(start))) {
