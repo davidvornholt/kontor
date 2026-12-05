@@ -35,8 +35,7 @@ const refusedLogin = async (options: LoginOptions) => {
 };
 
 describe('logins that do not go through', () => {
-  // The first dialog asks for the SEPA account details after the login, and
-  // lib-fints returns the login's answer even when that request fails.
+  // The first dialog asks for the SEPA account details after the login.
   it(
     'fails a first login whose SEPA account details get no answer',
     async () => {

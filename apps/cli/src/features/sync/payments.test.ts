@@ -196,6 +196,16 @@ describe('approving a payment', () => {
     expect(sentSegments()).not.toContain('HKVPA');
   });
 
+  it('counts a transfer the bank accepted as executed when the dialog end gets no answer', async () => {
+    const payment = await propose();
+    const transfers = harness.bank.transfers.length;
+    harness.bank.controls.failMessagesWith('HKEND');
+    const { result } = await approve(payment);
+    harness.bank.controls.failMessagesWith(undefined);
+    expect(result).toMatchObject({ status: 'executed' });
+    expect(harness.bank.transfers.length).toBe(transfers + 1);
+  });
+
   it('sends a payment at most once', async () => {
     const payment = await propose();
     await approve(payment);
