@@ -18,7 +18,7 @@
         "kontor": "./src/app/cli.ts",
       },
       "dependencies": {
-        "@davidvornholt/lib-fints": "1.5.401",
+        "@davidvornholt/lib-fints": "1.6.1",
         "@effect/sql-pg": "^4.1.7",
         "@kontor/archive": "workspace:*",
         "@kontor/db": "workspace:*",
@@ -167,7 +167,7 @@
 
     "@davidvornholt/a11y-testing": ["@davidvornholt/a11y-testing@workspace:packages/a11y-testing"],
 
-    "@davidvornholt/lib-fints": ["@davidvornholt/lib-fints@1.5.401", "", { "dependencies": { "fast-xml-parser": "^5.8.0" } }, "sha512-vBSPK1rf/7ZOpYSL+SWKGeB7KIjWCTWm98I8bKHnpAZ3lACyUY6wnY7wHM5LfO9NPqMMnHETMUtEL9/Ffj2tjw=="],
+    "@davidvornholt/lib-fints": ["@davidvornholt/lib-fints@1.6.1", "", { "dependencies": { "fast-xml-parser": "^5.8.0" } }, "sha512-lymn7edwKJqVREPJGcQqrNv9ddeCZAmS76yZA2O1juCYqhWJ+6GHDbi7NwpzEvN1vBt2Gvoiv8aFBBYRYLKpCA=="],
 
     "@davidvornholt/standards": ["@davidvornholt/standards@0.48.2", "", { "dependencies": { "yaml": "^2.9.1" }, "bin": { "standards": "src/cli.ts" } }, "sha512-jadlBvD0qka23oQ68e7ujbK97DqfzLVzF9rpqLMmkeW9cXRtFayGvZsIhmj+J6ZMs0aUBT3Vpui6IiuBF9QvFw=="],
 
