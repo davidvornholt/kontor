@@ -19,7 +19,6 @@ import {
 } from './errors/errors';
 
 // Kontor's only door to lib-fints, patched as the README describes.
-// lib-fints's debug mode, which logs bank responses, is never enabled.
 
 export const productVersion = '0.1';
 

@@ -190,6 +190,28 @@ describe('a continuation the bank asks to approve', () => {
     },
     timeoutMs,
   );
+
+  it(
+    'approves the order and then its next page in one login',
+    async () => {
+      const day = addDays(harness.today(), -5);
+      addBookings(day, 'Kirmes Stand', 3);
+      harness.bank.controls.requireApprovalForStatements(true);
+      harness.bank.controls.answerContinuations('approval');
+      const onDay = async () =>
+        (await bookingDates()).filter((date) => date === day).length;
+      const archived = await onDay();
+      const before = harness.bank.log.length;
+      const { options } = testLogin();
+      const report = await harness.run(runLogin(options));
+      harness.bank.controls.requireApprovalForStatements(false);
+      harness.bank.controls.answerContinuations('next-page');
+      expect(report.outcome).toBe('ok');
+      expect(await onDay()).toBe(archived + 3);
+      expect(statementApprovalRequests(before)).toBe(2);
+    },
+    timeoutMs,
+  );
 });
 
 describe('a continuation the bank does not finish', () => {

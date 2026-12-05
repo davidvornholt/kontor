@@ -34,6 +34,8 @@ export type BalanceRecord = {
 
 export type TransactionRecord = {
   readonly fingerprint: string;
+  // The fingerprint lib-fints 1.5.3 gave this booking, when it differs.
+  readonly legacyFingerprint: string | null;
   readonly occurrence: number;
   readonly bookingDate: string;
   readonly valueDate: string;
@@ -100,6 +102,19 @@ export const balanceRecord = (
 const rawOf = (transaction: Transaction): unknown =>
   JSON.parse(JSON.stringify(transaction));
 
+// An MT940 entry date has no year. lib-fints up to 1.5.3 took the value
+// date's year, or the year before when the entry's month came after the value
+// date's; 1.5.4 takes the year nearest the value date. Bookings archived
+// before keep the old year in their fingerprint, so the archive writes skip
+// a booking archived under the old one.
+const legacyBookingDate = (bookingDate: string, valueDate: string): string => {
+  const [valueYear = 0, valueMonth = 0] = valueDate.split('-').map(Number);
+  const [, month = 0, day = 0] = bookingDate.split('-').map(Number);
+  const year = month <= valueMonth ? valueYear : valueYear - 1;
+  // Date.UTC rolls 29 February over to 1 March as lib-fints's Date did.
+  return new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
+};
+
 const transactionRecord = (
   transaction: Transaction,
   currency: string,
@@ -112,15 +127,24 @@ const transactionRecord = (
   const amountCents = centsFromNumber(transaction.amount);
   const counterpartyIban = text(transaction.remoteAccountNumber);
   const remittance = text(transaction.purpose);
+  const identity = {
+    bookingDate,
+    valueDate,
+    amountCents,
+    currency,
+    counterpartyIban,
+    remittance,
+  };
+  const legacyDate =
+    sourceFormat === 'mt940' && validDate(transaction.entryDate)
+      ? legacyBookingDate(bookingDate, valueDate)
+      : bookingDate;
   return {
-    fingerprint: fingerprintOf({
-      bookingDate,
-      valueDate,
-      amountCents,
-      currency,
-      counterpartyIban,
-      remittance,
-    }),
+    fingerprint: fingerprintOf(identity),
+    legacyFingerprint:
+      legacyDate === bookingDate
+        ? null
+        : fingerprintOf({ ...identity, bookingDate: legacyDate }),
     bookingDate,
     valueDate,
     amountCents,

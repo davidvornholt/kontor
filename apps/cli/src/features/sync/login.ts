@@ -1,7 +1,8 @@
 import { approvalStatus, readApprovalFacts } from '@kontor/archive/approval';
 import { addDays, earliestDay } from '@kontor/archive/dates';
-import { Clock, Duration, Effect } from 'effect';
+import { Clock, type Duration, Effect } from 'effect';
 import { Settings } from '../../shared/settings';
+import { waitForApproval } from './approval-polling';
 import {
   type ApprovalEventRecord,
   readBankConnection,
@@ -19,12 +20,7 @@ import {
 } from './bank-session';
 import { readCredentials } from './credentials';
 import { LoginRefusedError } from './errors/errors';
-import {
-  type Approver,
-  type CallError,
-  fetchAccounts,
-  type PassResult,
-} from './fetch';
+import { fetchAccounts, type PassResult } from './fetch';
 import type { AccountRecord } from './mapping';
 import {
   describeAnswers,
@@ -56,87 +52,10 @@ export type LoginOptions = {
   readonly approvalTimeout: Duration.Duration;
 };
 
-const seconds = (value: number | undefined): Duration.Duration =>
-  Duration.seconds(Math.max(0, value ?? 0));
-
-const longer = (
-  left: Duration.Duration,
-  right: Duration.Duration,
-): Duration.Duration => (Duration.isGreaterThan(left, right) ? left : right);
-
-// Status requests Kontor sends when the bank does not set a limit.
-const defaultStatusRequests = 60;
-
 const pushName = /push/iu;
 
 // The bank's answer to a pushTAN device name it does not know.
 const unknownDeviceCode = 9955;
-
-// Polls the bank at the pace its parameters ask for until David approves,
-// declines, or the time runs out.
-const pollForApproval = (
-  session: BankSession,
-  options: LoginOptions,
-): Approver =>
-  Effect.fnUntraced(function* <A>(
-    reply: Reply<A>,
-    poll: (reference: string) => Effect.Effect<Reply<A>, CallError>,
-  ) {
-    if (reply._tag !== 'ApprovalRequested' || reply.reference === undefined) {
-      return reply;
-    }
-    const { reference } = reply;
-    const timing = session.selectedTanMethod()?.decoupled;
-    const deadline =
-      (yield* Clock.currentTimeMillis) +
-      Duration.toMillis(options.approvalTimeout);
-    const limit =
-      timing?.maxStatusRequests !== undefined && timing.maxStatusRequests > 0
-        ? timing.maxStatusRequests
-        : defaultStatusRequests;
-    yield* options.say(
-      'Approve the request in your S-pushTAN app; Kontor is waiting.',
-    );
-    yield* Effect.sleep(
-      longer(
-        seconds(timing?.waitingSecondsBeforeFirstStatusRequest),
-        options.minPollInterval,
-      ),
-    );
-    let current: Reply<A> = reply;
-    for (let request = 0; request < limit; request += 1) {
-      current = yield* poll(reference);
-      if (current._tag !== 'ApprovalRequested') {
-        return current;
-      }
-      if ((yield* Clock.currentTimeMillis) >= deadline) {
-        break;
-      }
-      yield* Effect.sleep(
-        longer(
-          seconds(timing?.waitingSecondsBetweenStatusRequests),
-          options.minPollInterval,
-        ),
-      );
-    }
-    yield* options.say('No approval arrived in time.');
-    return current;
-  });
-
-// When a status request fails, Kontor cannot tell whether David approved, so
-// the approval counts as not given and blocks syncs until the next login.
-const waitForApproval =
-  (session: BankSession, options: LoginOptions): Approver =>
-  (reply, poll) =>
-    pollForApproval(session, options)(reply, poll).pipe(
-      Effect.catchTag(
-        ['BankCallError', 'BankUnreachableError', 'BankReplyError'],
-        (error) =>
-          options
-            .say(`Checking the approval failed: ${error.message}`)
-            .pipe(Effect.as(reply)),
-      ),
-    );
 
 // The decoupled method the bank offers this user; S-pushTAN at a Sparkasse.
 const pushTanMethod = (

@@ -12,7 +12,7 @@ Kontor uses [lib-fints](https://github.com/robocode13/lib-fints) 1.5.4, pinned e
 
 `patches/lib-fints@1.5.4.patch` adds what Kontor needs and lib-fints lacks: it lists the TAN media in a dialog of their own (HKTAB), keeps only the active ones, stops a 3040 continuation that repeats its mark, doesn't follow a redirect, and fails a reply that carries no answer. Recreate it on every lib-fints update, and drop each part a release covers.
 
-lib-fints's debug mode logs bank responses, which carry account data. Kontor never enables it, and without it lib-fints writes nothing to the console.
+lib-fints's debug mode logs bank responses, which carry account data. Kontor never enables it.
 
 ## Approvals and blocked syncs
 
@@ -20,7 +20,7 @@ Syncing stops when the bank asks for a TAN mid-sync, when it refuses anything (a
 
 Never retry a refused login blindly: three wrong PINs in a row lock David's online banking. If the refusal names the PIN or login name, correct that secret first. `kontor login` tries again after a refusal only with `--retry-after-rejection`.
 
-`kontor status --json` answers Contract 6: `lastSyncAt`, `approvalExpiresAt`, `daysLeft` and `approvalNeeded`, plus `reason` and `lastSyncOutcome`. `lastSyncAt` is the end of the last sync or login that read every account. A run that stops earlier keeps what it read, so the archive can hold bookings while `lastSyncAt` is null. `lastSyncOutcome` stays null until Kontor records its first run, whatever the outcome. /wrap relies on `approvalNeeded` and on that null, and shows only whether an approval is needed, never amounts.
+`kontor status --json` answers Contract 6: `lastSyncAt`, `approvalExpiresAt`, `daysLeft` and `approvalNeeded`, plus `reason` and `lastSyncOutcome`. `lastSyncAt` is the end of the last sync or login that read every account. A run that stops early keeps what it read from the accounts before, so the archive can hold bookings while `lastSyncAt` is null. `lastSyncOutcome` stays null until Kontor records its first run, whatever the outcome. /wrap relies on `approvalNeeded` and on that null, and shows only whether an approval is needed, never amounts.
 
 ## Archive
 
