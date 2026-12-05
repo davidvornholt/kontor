@@ -358,3 +358,43 @@ describe('what keeps a payment away from the bank', () => {
     );
   });
 });
+
+describe('a payment whose bank answer is lost', () => {
+  beforeAll(async () => {
+    const { options } = testLogin({ retryAfterRejection: true });
+    const login = await harness.run(runLogin(options));
+    if (login.outcome !== 'ok') {
+      throw new Error(`The simulated login ended with ${login.outcome}.`);
+    }
+  }, timeoutMs);
+
+  // lib-fints reports a lost answer once the bank has the order as an
+  // uncertain outcome. The PIN went through before, so syncs go on.
+  it('reports a lost pushTAN status answer as unclear', async () => {
+    harness.bank.controls.failStatusRequests(true);
+    const payment = await propose();
+    const transfers = harness.bank.transfers.length;
+    const { result } = await approve(payment);
+    harness.bank.controls.failStatusRequests(false);
+    expect(result.status).toBe('outcome_unclear');
+    expect(harness.bank.transfers.length).toBe(transfers);
+    expect((await status()).approvalNeeded).toBe(false);
+  });
+
+  // lib-fints returns a failed response, not an error, when the dialog
+  // fails before the order goes out. Kontor does not know whether the bank
+  // took the PIN, so syncs stop as after a sync's lost answer.
+  it('stops syncs after the login of the transfer dialog got no answer', async () => {
+    harness.bank.controls.failMessagesWith('HKIDN');
+    const payment = await propose();
+    const transfers = harness.bank.transfers.length;
+    const { result } = await approve(payment);
+    harness.bank.controls.failMessagesWith(undefined);
+    expect(result.status).toBe('outcome_unclear');
+    expect(harness.bank.transfers.length).toBe(transfers);
+    expect(await status()).toMatchObject({
+      approvalNeeded: true,
+      reason: 'outcome-unclear',
+    });
+  });
+});

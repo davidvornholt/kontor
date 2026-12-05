@@ -12,17 +12,20 @@ import {
 
 import { toFintsDate } from '@kontor/archive/dates';
 import { Effect, Redacted } from 'effect';
-import type { BankCredentials } from './credentials';
 import {
-  BankSetupError,
-  type CallFailure,
-  callFailure,
-  StatementParseError,
-} from './errors/errors';
+  attempt,
+  call,
+  errorText,
+  statementCall,
+  transferCall,
+} from './bank-calls';
+import type { BankCredentials } from './credentials';
+import { BankSetupError } from './errors/errors';
 
 export type { TransferResponse } from '@davidvornholt/lib-fints';
 
-// Kontor's only door to lib-fints, in the fork build the README describes.
+// Kontor's only door to lib-fints, together with bank-calls.ts, in the fork
+// build the README describes.
 
 export const productVersion = '0.1';
 
@@ -53,98 +56,12 @@ export type FetchedStatements = {
   readonly statements: ReadonlyArray<Statement>;
 };
 
-// Long enough to say what went wrong, too short to carry a whole response.
-const maxErrorLength = 160;
-
 // FinTS answers from 9000 on refuse the request.
 const firstRejectionCode = 9000;
 
 // The TAN method's parameters say the bank needs the device's name
 // (TanMediaRequirement.Required, which lib-fints does not export).
 const tanMediaRequired = 2;
-
-const errorText = (value: unknown): string =>
-  (value instanceof Error ? value.message : String(value)).slice(
-    0,
-    maxErrorLength,
-  );
-
-// lib-fints reports a failed exchange with the bank (a network error, a
-// timeout, a failing HTTP status, an unreadable answer) and an answer it
-// could not process (statements that do not parse) as a response with
-// `success: false` and an `error`, instead of throwing. It keeps each
-// response of a dialog under the segment it answers, and a call returns only
-// the one for its order, or for the login in synchronize(), even when a later
-// message of the same dialog, such as the SEPA account details or the dialog
-// end, failed. So every response of the dialog is checked, and the first
-// error is thrown as its original error, which fails the request like any
-// other. Read as a reply, a failed response would pass for a refusal or for
-// an account without bookings.
-type DialogResponses = {
-  readonly currentDialog?: {
-    readonly responses?: ReadonlyMap<string, ClientResponse>;
-  };
-};
-
-const dialogError = (client: FinTSClient): ClientResponse['error'] => {
-  // The dialog is private to lib-fints. Should a release move it, every call
-  // fails here, and so do the tests, instead of failures going unnoticed.
-  const responses = (client as unknown as DialogResponses).currentDialog
-    ?.responses;
-  if (responses === undefined) {
-    throw new Error("lib-fints's dialog responses could not be read");
-  }
-  return [...responses.values()].find(
-    (response) => response.error !== undefined,
-  )?.error;
-};
-
-const unlessFailed = async <A extends ClientResponse>(
-  client: FinTSClient,
-  run: () => Promise<A>,
-): Promise<A> => {
-  const response = await run();
-  const error = response.error ?? dialogError(client);
-  if (error !== undefined) {
-    throw error.cause ?? new Error(error.message);
-  }
-  return response;
-};
-
-const call = <A extends ClientResponse>(
-  client: FinTSClient,
-  label: string,
-  run: () => Promise<A>,
-): Effect.Effect<A, CallFailure> =>
-  Effect.tryPromise({
-    try: () => unlessFailed(client, run),
-    catch: (cause) =>
-      callFailure(`${label} failed: ${errorText(cause)}`, cause),
-  });
-
-// A statement response's error comes from lib-fints's statement parsers
-// when its cause is a CamtParsingError, or a SyntaxError from the MT940
-// tokenizer. Nothing else in a statement call fails with either, and both
-// come after the bank sent statements, so after it took the PIN. Any other
-// failure stays a CallFailure.
-const isStatementParseFailure = (cause: unknown): boolean =>
-  cause instanceof SyntaxError ||
-  (cause instanceof Error && cause.name === 'CamtParsingError');
-
-const statementCall = <A extends ClientResponse>(
-  client: FinTSClient,
-  label: string,
-  run: () => Promise<A>,
-): Effect.Effect<A, CallFailure | StatementParseError> =>
-  Effect.tryPromise({
-    try: () => unlessFailed(client, run),
-    catch: (cause) =>
-      isStatementParseFailure(cause)
-        ? new StatementParseError({
-            message: `${label}: the bank's statements could not be read: ${errorText(cause)}`,
-          })
-        : callFailure(`${label} failed: ${errorText(cause)}`, cause),
-  });
 
 const answersOf = (response: ClientResponse): ReadonlyArray<BankAnswer> =>
   response.bankAnswers.map(({ code, text }) => ({ code, text }));
@@ -377,13 +294,13 @@ const makeSession = (client: FinTSClient) => ({
   // The transfer steps, each returning lib-fints's response as it is: the
   // payment path reads the payee check and the outcome from it.
   transfer: (account: BankAccount, transfer: CreditTransfer) =>
-    call('Transfer', () => client.transfer(account, transfer)),
+    transferCall('Transfer', () => client.transfer(account, transfer)),
   continueTransfer: (reference: string) =>
-    call('Transfer approval status request', () =>
+    transferCall('Transfer approval status request', () =>
       client.transferWithTan(reference),
     ),
   cancelTransfer: (transferId: string) =>
-    call('Transfer cancellation', () => client.cancelTransfer(transferId)),
+    attempt('Transfer cancellation', () => client.cancelTransfer(transferId)),
   continueStatements: (account: BankAccount, reference: string) => {
     const format = statementFormat(client, account);
     return statementCall(client, 'Statement approval status request', () =>
