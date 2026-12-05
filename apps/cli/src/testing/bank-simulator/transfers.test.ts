@@ -1,0 +1,235 @@
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import {
+  type CreditTransfer,
+  FinTSClient,
+  FinTSConfig,
+  type TransferResponse,
+} from '@davidvornholt/lib-fints';
+import { bankToday } from '@kontor/archive/dates';
+import { pushTanMediaName, pushTanMethod } from './bank-parameters';
+import {
+  simulatedAccounts,
+  simulatedBankCode,
+  simulatedHolder,
+  simulatedLogin,
+  simulatedPayees,
+  simulatedPin,
+} from './fixtures';
+import { type SimulatedBank, startSimulatedBank } from './simulated-bank';
+
+// The simulated bank's transfers, driven with lib-fints directly: what a
+// Sparkasse answers to a transfer with verification of payee, so Kontor's
+// payment path can be built against it.
+
+const currentAccount = '1234567';
+const currentIban = 'DE15370501980001234567';
+
+let bank: SimulatedBank;
+let client: FinTSClient;
+
+// A client that went through a pushTAN login, as Kontor's is after
+// `kontor login`.
+const loggedInClient = async (): Promise<FinTSClient> => {
+  const config = FinTSConfig.forFirstTimeUse(
+    'SIMULATEDPRODUCT01',
+    '0.1',
+    bank.url,
+    simulatedBankCode,
+    simulatedLogin,
+    simulatedPin,
+  );
+  const fresh = new FinTSClient(config);
+  await fresh.synchronize();
+  fresh.selectTanMethod(pushTanMethod);
+  config.tanMediaName = pushTanMediaName;
+  const approved = async (
+    response: Awaited<ReturnType<FinTSClient['synchronize']>>,
+  ): Promise<boolean> =>
+    response.requiresTan
+      ? approved(await fresh.synchronizeWithTan(response.tanReference ?? ''))
+      : response.success;
+  if (!(await approved(await fresh.synchronize()))) {
+    throw new Error('The simulated login failed.');
+  }
+  return fresh;
+};
+
+// Asks for the pushTAN's status until the bank answers otherwise.
+const approve = async (
+  response: TransferResponse,
+): Promise<TransferResponse> =>
+  response.requiresTan
+    ? approve(await client.transferWithTan(response.tanReference ?? ''))
+    : response;
+
+const invoice: CreditTransfer = {
+  name: 'Stadtwerke Köln',
+  iban: 'DE02370501980001802057',
+  amount: 89.99,
+  purpose: 'Rechnung 2026-4711',
+  endToEndId: 'KONTOR-TEST-1',
+};
+
+const sentSegments = () => bank.log.map((entry) => entry.segments);
+
+beforeEach(async () => {
+  bank = startSimulatedBank({
+    login: simulatedLogin,
+    pin: simulatedPin,
+    bankCode: simulatedBankCode,
+    holder: simulatedHolder,
+    accounts: simulatedAccounts(bankToday(Date.now())),
+    payees: simulatedPayees,
+  });
+  client = await loggedInClient();
+});
+
+afterEach(() => {
+  bank.stop();
+});
+
+describe('a transfer to a payee whose name matches', () => {
+  it('asks for the pushTAN at once, and its approval executes the transfer', async () => {
+    expect(client.canTransfer(currentAccount)).toBe(true);
+    const first = await client.transfer(currentAccount, invoice);
+    expect(first).toMatchObject({
+      success: true,
+      requiresTan: true,
+      requiresVopConfirmation: false,
+      vop: { result: 'match', code: 'RCVC', iban: invoice.iban },
+    });
+    expect(bank.transfers).toHaveLength(0);
+    const done = await approve(first);
+    expect(done).toMatchObject({ success: true, requiresTan: false });
+    expect(bank.transfers).toEqual([
+      {
+        debtorIban: currentIban,
+        creditorIban: invoice.iban,
+        creditorName: 'Stadtwerke Köln',
+        amountCents: 8999,
+        purpose: 'Rechnung 2026-4711',
+        endToEndId: 'KONTOR-TEST-1',
+        executedOn: bankToday(Date.now()),
+      },
+    ]);
+    expect(sentSegments().some((segments) => segments.includes('HKVPA'))).toBe(
+      false,
+    );
+  });
+
+  it('matches a name that differs only in case and spacing', async () => {
+    const first = await client.transfer(currentAccount, {
+      ...invoice,
+      name: 'STADTWERKE  köln',
+    });
+    expect(first.vop?.result).toBe('match');
+  });
+
+  it('books the transfer, so a later statement shows it', async () => {
+    await approve(await client.transfer(currentAccount, invoice));
+    const statements = await client.getAccountStatements(
+      currentAccount,
+      new Date(),
+    );
+    expect(statements.success).toBe(true);
+    const bookings = statements.statements.flatMap(
+      (statement) => statement.transactions,
+    );
+    expect(
+      bookings.some(
+        (booking) =>
+          booking.remoteAccountNumber === invoice.iban &&
+          booking.amount === -89.99,
+      ),
+    ).toBe(true);
+  });
+
+  it('executes nothing when David declines the pushTAN', async () => {
+    bank.controls.rejectApprovals(true);
+    const first = await client.transfer(currentAccount, invoice);
+    const ended = await client.transferWithTan(first.tanReference ?? '');
+    expect(ended.success).toBe(false);
+    expect(bank.transfers).toHaveLength(0);
+  });
+});
+
+describe('a transfer whose payee check deviates', () => {
+  it('hands back a close match with the name the payee’s bank holds, and asks for no TAN', async () => {
+    const first = await client.transfer(currentAccount, {
+      ...invoice,
+      name: 'Stadtwerk Köln',
+    });
+    expect(first).toMatchObject({
+      success: true,
+      requiresTan: false,
+      requiresVopConfirmation: true,
+      vop: {
+        result: 'closeMatch',
+        code: 'RVMC',
+        suggestedName: 'Stadtwerke Köln',
+      },
+    });
+    expect(first.vop?.notice).toContain('haftet');
+    await client.cancelTransfer(first.transferId);
+    expect(bank.transfers).toHaveLength(0);
+  });
+
+  it('hands back no match, and cancelling sends nothing more than the dialog’s end', async () => {
+    const first = await client.transfer(currentAccount, {
+      ...invoice,
+      name: 'Mallory Betrug GmbH',
+    });
+    expect(first).toMatchObject({
+      requiresVopConfirmation: true,
+      vop: { result: 'noMatch', code: 'RVNM' },
+    });
+    const before = bank.log.length;
+    await client.cancelTransfer(first.transferId);
+    expect(sentSegments().slice(before)).toEqual([
+      ['HNHBK', 'HNSHK', 'HKEND', 'HNSHA', 'HNHBS'],
+    ]);
+    expect(bank.transfers).toHaveLength(0);
+  });
+
+  it('hands back a check that was not possible for an IBAN no payee’s bank answers for', async () => {
+    const first = await client.transfer(currentAccount, {
+      ...invoice,
+      iban: 'DE89370400440532013000',
+    });
+    expect(first).toMatchObject({
+      requiresVopConfirmation: true,
+      vop: {
+        result: 'notApplicable',
+        code: 'RVNA',
+        notApplicableReason: 'Die Empfängerbank nimmt nicht teil.',
+      },
+    });
+  });
+
+  it('executes a deviation only after HKVPA and the pushTAN', async () => {
+    const first = await client.transfer(currentAccount, {
+      ...invoice,
+      name: 'Mallory Betrug GmbH',
+    });
+    const confirmed = await client.confirmTransfer(first.transferId);
+    expect(confirmed).toMatchObject({ requiresTan: true });
+    expect(bank.transfers).toHaveLength(0);
+    expect(sentSegments().some((segments) => segments.includes('HKVPA'))).toBe(
+      true,
+    );
+    const done = await approve(confirmed);
+    expect(done.success).toBe(true);
+    expect(bank.transfers).toHaveLength(1);
+  });
+});
+
+describe('what the bank refuses', () => {
+  it('refuses an amount over the online transfer limit before any check', async () => {
+    bank.controls.setTransferLimit(5000);
+    const first = await client.transfer(currentAccount, invoice);
+    expect(first.success).toBe(false);
+    expect(first.bankAnswers.map((answer) => answer.code)).toContain(9010);
+    expect(first.outcomeUncertain).toBe(false);
+    expect(bank.transfers).toHaveLength(0);
+  });
+});

@@ -10,6 +10,7 @@ import type {
   OrderContext,
 } from './orders';
 import type { SimulatedAccount } from './statements';
+import type { ExecutedTransfer, HeldCheck, SimulatedPayee } from './transfers';
 import type { Answer, RequestSegment, ResponseSegment } from './wire';
 
 // What the simulated bank keeps between messages and dialogs, as a real
@@ -26,6 +27,7 @@ export type SimulatedBankOptions = {
   readonly pageSize?: number;
   readonly approvalValidityDays?: number;
   readonly decoupled?: DecoupledTiming;
+  readonly payees?: ReadonlyArray<SimulatedPayee>;
 };
 
 export type LoggedMessage = {
@@ -60,7 +62,8 @@ export type PendingApproval = {
   readonly dialogId: string;
   readonly kind: 'init' | 'order';
   polls: number;
-  readonly result: () => ReadonlyArray<ResponseSegment>;
+  // The order's result once approved, answering the status request's HKTAN.
+  readonly result: (refSegNr: number) => ReadonlyArray<ResponseSegment>;
 };
 
 export type BankState = {
@@ -85,9 +88,16 @@ export type BankState = {
   tanMedia: ReadonlyArray<SimulatedTanMedium>;
   readonly dialogs: Map<string, Dialog>;
   readonly pending: Map<string, PendingApproval>;
+  payees: ReadonlyArray<SimulatedPayee>;
+  transferLimitCents: number;
+  readonly heldChecks: Map<string, HeldCheck>;
+  readonly transfers: Array<ExecutedTransfer>;
   counter: number;
   readonly log: Array<LoggedMessage>;
 };
+
+// The online transfer limit David keeps set at the bank.
+const defaultTransferLimitCents = 100_000;
 
 export const createBankState = (options: SimulatedBankOptions): BankState => ({
   options,
@@ -115,6 +125,10 @@ export const createBankState = (options: SimulatedBankOptions): BankState => ({
   tanMedia: defaultTanMedia,
   dialogs: new Map(),
   pending: new Map(),
+  payees: [...(options.payees ?? [])],
+  transferLimitCents: defaultTransferLimitCents,
+  heldChecks: new Map(),
+  transfers: [],
   counter: 0,
   log: [],
 });

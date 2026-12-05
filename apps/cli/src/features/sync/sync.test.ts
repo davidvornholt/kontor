@@ -103,7 +103,7 @@ describe('the first login and everyday syncs', () => {
       'owner',
     );
     const stored = row?.stored ?? '';
-    expect(stored).toContain('DE02370501980001234567');
+    expect(stored).toContain('DE15370501980001234567');
     expect(stored).not.toContain(simulatedLogin);
     expect(stored).not.toContain(simulatedPin);
   });

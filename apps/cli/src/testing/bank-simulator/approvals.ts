@@ -54,7 +54,7 @@ export const requestApproval = (
   kind: PendingApproval['kind'],
   approved: {
     readonly tanRefSegNr: number;
-    readonly result: () => ReadonlyArray<ResponseSegment>;
+    readonly result: PendingApproval['result'];
   },
 ): ReadonlyArray<ResponseSegment> => {
   const reference = nextId(state, 'SIM-REF');
@@ -123,5 +123,5 @@ export const pollApproval = (
     ];
   }
   state.pending.delete(reference);
-  return pending.result();
+  return pending.result(hktan.header.segNr);
 };

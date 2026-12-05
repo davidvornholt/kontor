@@ -134,8 +134,8 @@ describe('what the agent door reads', () => {
       readonly accounts: ReadonlyArray<{ readonly iban: string }>;
     }>('accounts');
     expect(accounts.map((account) => account.iban).sort(byText)).toEqual([
-      'DE02370501980001234567',
-      'DE68370501980009876543',
+      'DE15370501980001234567',
+      'DE66370501980009876543',
     ]);
     const { balances } = await door<{
       readonly balances: ReadonlyArray<{
@@ -144,7 +144,7 @@ describe('what the agent door reads', () => {
       }>;
     }>('balances');
     expect(
-      balances.find((balance) => balance.iban === 'DE02370501980001234567')
+      balances.find((balance) => balance.iban === 'DE15370501980001234567')
         ?.booked,
     ).toBe('1234.56');
   });
@@ -188,10 +188,10 @@ describe('what the agent door reads', () => {
       { group: 'Kiosk am Ring', count: 2, net: '-5.00' },
     ]);
     const account = await door<Totals>(
-      'totals --account "DE68 3705 0198 0009 8765 43" --group-by account',
+      'totals --account "DE66 3705 0198 0009 8765 43" --group-by account',
     );
     expect(account.totals).toMatchObject([
-      { group: 'DE68370501980009876543', count: 2, net: '200.00' },
+      { group: 'DE66370501980009876543', count: 2, net: '200.00' },
     ]);
   });
 });
@@ -200,7 +200,7 @@ describe('balances that change between syncs', () => {
   it(
     'shows a balance again when it returns to an earlier value',
     async () => {
-      const iban = 'DE02370501980001234567';
+      const iban = 'DE15370501980001234567';
       const syncWithBalance = async (bookedCents: number) => {
         harness.bank.controls.setAccounts(
           simulatedAccounts(harness.today()).map((account) =>

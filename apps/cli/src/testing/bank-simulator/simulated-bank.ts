@@ -19,6 +19,12 @@ import { handleOrders, initDialog, scaRequired } from './dialogs';
 import type { BrokenStatements, ContinuationAnswer } from './orders';
 import type { SimulatedAccount } from './statements';
 import {
+  type ExecutedTransfer,
+  handleTransfer,
+  isTransferMessage,
+  type SimulatedPayee,
+} from './transfers';
+import {
   decodeRequest,
   encodeBody,
   encodeResponse,
@@ -31,7 +37,7 @@ import {
 // A Sparkasse-like FinTS server on 127.0.0.1 for tests. It keeps the state a
 // real bank keeps between dialogs: whether a pushTAN approval is still valid
 // (90 days by default), how many wrong PINs came in a row (three lock the
-// login), and approvals waiting in the app. Tests steer it through
+// login), approvals waiting in the app, and the transfers it executed. Tests steer it through
 // `controls`, and read `log` to see what reached it. The log never holds a
 // PIN.
 
@@ -94,7 +100,9 @@ const route = (
       ]),
     ];
   }
-  return handleOrders(state, dialog, request);
+  return isTransferMessage(request)
+    ? handleTransfer(state, dialog, request)
+    : handleOrders(state, dialog, request);
 };
 
 const handleMessage = (
@@ -222,6 +230,14 @@ const controlsFor = (state: BankState) => ({
   setTanMedia: (media: ReadonlyArray<SimulatedTanMedium>) => {
     state.tanMedia = [...media];
   },
+  // The names the payees' banks hold for their IBANs, which verification of
+  // payee compares the transfer's payee name with.
+  setPayees: (payees: ReadonlyArray<SimulatedPayee>) => {
+    state.payees = [...payees];
+  },
+  setTransferLimit: (cents: number) => {
+    state.transferLimitCents = cents;
+  },
   setPin: (pin: string) => {
     state.pin = pin;
   },
@@ -292,6 +308,8 @@ export const startSimulatedBank = (options: SimulatedBankOptions) => {
       today: bankDay(state),
       exemptionStart: addDays(bankDay(state), -90),
     }),
+    // The transfers the bank executed, in order.
+    transfers: state.transfers as ReadonlyArray<ExecutedTransfer>,
     stop: () => server.stop(true),
   };
 };
