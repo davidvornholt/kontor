@@ -109,16 +109,18 @@ const awaitPushTan = Effect.fnUntraced(function* (
       if (sent >= limit) {
         return;
       }
-      yield* Effect.sleep(
-        wait(
-          sent === 0
-            ? timing?.waitingSecondsBeforeFirstStatusRequest
-            : timing?.waitingSecondsBetweenStatusRequests,
-        ),
+      const pause = wait(
+        sent === 0
+          ? timing?.waitingSecondsBeforeFirstStatusRequest
+          : timing?.waitingSecondsBetweenStatusRequests,
       );
-      if ((yield* Clock.currentTimeMillis) >= deadline) {
+      const left = deadline - (yield* Clock.currentTimeMillis);
+      if (Duration.toMillis(pause) >= left) {
+        // The next request would go out after the deadline.
+        yield* Effect.sleep(Duration.millis(Math.max(0, left)));
         return;
       }
+      yield* Effect.sleep(pause);
       const next = yield* session.continueTransfer(current.tanReference ?? '');
       return yield* poll(answered(transfer, next), sent + 1);
     });

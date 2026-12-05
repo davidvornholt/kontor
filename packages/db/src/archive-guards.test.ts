@@ -182,8 +182,13 @@ describe('payments', () => {
   });
 
   it('keeps one unresolved payment per IBAN, amount and reference', async () => {
-    await expect(
-      propose(otherId.replace('102', '103'), 'KONTOR-GUARD-2'),
-    ).rejects.toThrow('duplicate key');
+    const duplicate = sync.query(
+      `insert into payment (id, proposed_at, invoice, payee_name, payee_iban, amount_cents,
+         reference, from_iban, end_to_end_id, paid_before_count, status)
+       values ($1, now(), 'Rechnung 1', 'Stadtwerke Köln', 'DE02370501980001802057', 8999,
+         'KONTOR-GUARD-2', 'DE02120300000000202051', 'KONTOR-GUARD-3', 0, 'proposed')`,
+      ['00000000-0000-4000-8000-000000000103'],
+    );
+    await expect(duplicate).rejects.toThrow('payment_unresolved_key');
   });
 });

@@ -242,11 +242,15 @@ const unresolvedDuplicate = Effect.fn('unresolvedDuplicate')(function* (key: {
     where status in ('proposed', 'submitted', 'outcome_unclear')
       and payee_iban = ${key.iban} and amount_cents = ${key.cents.toString()}
       and reference = ${key.reference}`;
+  const id = other?.id ?? '';
+  const messages: Record<string, string> = {
+    proposed: `Payment ${id} with the same IBAN, amount and reference is waiting for David's approval; show it instead of proposing it again.`,
+    submitted: `Payment ${id} with the same IBAN, amount and reference is being sent right now; wait for it and show its outcome with kontor-pay payments --id ${id}.`,
+  };
   return yield* new PaymentError({
     message:
-      other?.status === 'proposed'
-        ? `Payment ${other.id} with the same IBAN, amount and reference is waiting for David's approval; show it instead of proposing it again.`
-        : `Payment ${other?.id ?? ''} with the same IBAN, amount and reference may have been paid (${other?.status ?? 'unknown'}), so Kontor does not propose it again. David checks his banking app, and pays it himself if it was not paid.`,
+      messages[other?.status ?? ''] ??
+      `Payment ${id} with the same IBAN, amount and reference may have been paid (outcome_unclear), so Kontor does not propose it again. David finds out from his bank whether that order was executed; a payment it shows no booking for yet may still be executed.`,
   });
 });
 

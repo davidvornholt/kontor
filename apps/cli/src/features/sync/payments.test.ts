@@ -156,6 +156,22 @@ describe('proposing a payment', () => {
     ).toContain('waiting for David');
   });
 
+  it('points to a payment being sent instead of proposing it again', async () => {
+    const payment = await propose();
+    await harness.run(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient;
+        yield* sql`update payment set status = 'submitted' where id = ${payment.id}`;
+      }),
+      'owner',
+    );
+    const message = await failure(
+      harness.run(proposePayment({ ...invoice, reference: payment.reference })),
+    );
+    expect(message).toContain('being sent right now');
+    expect(message).not.toContain('pays it himself');
+  });
+
   it('needs the account to pay from when the archive holds several', async () => {
     expect(await failure(propose({ from: undefined }))).toContain('--from');
   });
