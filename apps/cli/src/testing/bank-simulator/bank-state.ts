@@ -84,6 +84,8 @@ export type BankState = {
   statementsNeedApproval: boolean;
   failStatusRequests: boolean;
   lostReplies: LostReplies;
+  // Whether lostReplies applies to every message or only to statement orders.
+  lostRepliesOnlyForStatements: boolean;
   readonly withheld: Array<() => void>;
   tanMedia: ReadonlyArray<SimulatedTanMedium>;
   readonly dialogs: Map<string, Dialog>;
@@ -120,6 +122,7 @@ export const createBankState = (options: SimulatedBankOptions): BankState => ({
   statementsNeedApproval: false,
   failStatusRequests: false,
   lostReplies: 'none',
+  lostRepliesOnlyForStatements: false,
   withheld: [],
   tanMedia: defaultTanMedia,
   dialogs: new Map(),

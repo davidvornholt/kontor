@@ -65,30 +65,48 @@ const errorText = (value: unknown): string =>
     maxErrorLength,
   );
 
-const call = <A>(
+// lib-fints reports a failed exchange with the bank (a network error, a
+// timeout, a failing HTTP status, an unreadable answer) and an answer it
+// could not process (statements that do not parse) as a response with
+// `success: false` and an `error`, instead of throwing. Such a response
+// carries no bank answers and empty results, so read as a reply it would
+// look like a refusal or like an account without bookings. Its original
+// error is thrown instead, so that it fails the request like any other.
+const unlessFailed = async <A extends ClientResponse>(
+  run: () => Promise<A>,
+): Promise<A> => {
+  const response = await run();
+  if (response.error !== undefined) {
+    throw response.error.cause ?? new Error(response.error.message);
+  }
+  return response;
+};
+
+const call = <A extends ClientResponse>(
   label: string,
   run: () => Promise<A>,
 ): Effect.Effect<A, CallFailure> =>
   Effect.tryPromise({
-    try: run,
+    try: () => unlessFailed(run),
     catch: (cause) =>
       callFailure(`${label} failed: ${errorText(cause)}`, cause),
   });
 
-// lib-fints throws what its statement parsers throw: a CamtParsingError, or
-// a SyntaxError from its MT940 tokenizer. Nothing else in a statement call
-// throws either, and both come after the bank sent statements, so after it
-// took the PIN. Any other failure stays a CallFailure.
+// A statement response's error comes from lib-fints's statement parsers
+// when its cause is a CamtParsingError, or a SyntaxError from the MT940
+// tokenizer. Nothing else in a statement call fails with either, and both
+// come after the bank sent statements, so after it took the PIN. Any other
+// failure stays a CallFailure.
 const isStatementParseFailure = (cause: unknown): boolean =>
   cause instanceof SyntaxError ||
   (cause instanceof Error && cause.name === 'CamtParsingError');
 
-const statementCall = <A>(
+const statementCall = <A extends ClientResponse>(
   label: string,
   run: () => Promise<A>,
 ): Effect.Effect<A, CallFailure | StatementParseError> =>
   Effect.tryPromise({
-    try: run,
+    try: () => unlessFailed(run),
     catch: (cause) =>
       isStatementParseFailure(cause)
         ? new StatementParseError({

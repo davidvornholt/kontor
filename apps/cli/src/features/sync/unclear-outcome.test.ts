@@ -192,3 +192,27 @@ describe('a sync whose statements Kontor cannot read', () => {
     timeoutMs,
   );
 });
+
+// lib-fints reports a statement request whose answer is lost as a failed
+// response without bank answers or statements, not as an error. Read as a
+// reply, it would pass for the bank refusing the request or for an account
+// without bookings, so the sync would not stop as for any other lost answer.
+describe('a sync whose statement answer is lost', () => {
+  it.each(['garbled', 'truncated', 'redirected'] as const)(
+    'fails after a %s statement answer as after any lost answer',
+    async (mode) => {
+      expect(await login()).toBe('ok');
+      harness.bank.controls.loseReplies(mode, { onlyForStatements: true });
+      const report = await harness.run(runSync());
+      harness.bank.controls.loseReplies('none');
+      expect(report.outcome).toBe('error');
+      expect(report.message).toContain('Statement request failed');
+      expect(await nextSync()).toMatchObject(blocked);
+      expect(await status()).toMatchObject({
+        approvalNeeded: true,
+        reason: 'outcome-unclear',
+      });
+    },
+    timeoutMs,
+  );
+});
