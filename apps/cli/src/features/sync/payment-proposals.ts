@@ -51,9 +51,6 @@ export type PaymentRow = {
   readonly message: string | null;
 };
 
-// What a proposal shows: the invoice, payee, IBAN, amount, reference, the
-// payee check once the bank made it, and whether the archive shows that IBAN
-// was paid before.
 export const paymentView = (row: PaymentRow) => ({
   id: row.id,
   status: row.status,
@@ -232,6 +229,27 @@ const endToEndIdLength = 20;
 const endToEndIdFor = (id: string): string =>
   `KONTOR-${id.replaceAll('-', '').slice(0, endToEndIdLength).toUpperCase()}`;
 
+// The payment_unresolved_key index refused the proposal: a payment with the
+// same IBAN, amount and reference is open, or may have been paid.
+const unresolvedDuplicate = Effect.fn('unresolvedDuplicate')(function* (key: {
+  readonly iban: string;
+  readonly cents: bigint;
+  readonly reference: string;
+}) {
+  const sql = yield* SqlClient;
+  const [other] = yield* sql<{ readonly id: string; readonly status: string }>`
+    select id, status from payment
+    where status in ('proposed', 'submitted', 'outcome_unclear')
+      and payee_iban = ${key.iban} and amount_cents = ${key.cents.toString()}
+      and reference = ${key.reference}`;
+  return yield* new PaymentError({
+    message:
+      other?.status === 'proposed'
+        ? `Payment ${other.id} with the same IBAN, amount and reference is waiting for David's approval; show it instead of proposing it again.`
+        : `Payment ${other?.id ?? ''} with the same IBAN, amount and reference may have been paid (${other?.status ?? 'unknown'}), so Kontor does not propose it again. David checks his banking app, and pays it himself if it was not paid.`,
+  });
+});
+
 export const proposePayment = Effect.fn('proposePayment')(function* (
   input: ProposalInput,
 ) {
@@ -261,18 +279,9 @@ export const proposePayment = Effect.fn('proposePayment')(function* (
     purpose: reference,
     endToEndId,
   });
-  const [open] = yield* sql<{ readonly id: string }>`
-    select id from payment
-    where status in ('proposed', 'submitted') and payee_iban = ${iban}
-      and amount_cents = ${cents.toString()} and reference = ${reference}`;
-  if (open !== undefined) {
-    return yield* new PaymentError({
-      message: `Payment ${open.id} with the same IBAN, amount and reference is still open; show it instead of proposing it again.`,
-    });
-  }
   const history = yield* paidBefore(iban);
   const proposedAt = new Date(yield* Clock.currentTimeMillis).toISOString();
-  yield* sql`
+  const inserted = yield* sql`
     insert into payment ${sql.insert({
       id,
       proposedAt,
@@ -286,7 +295,12 @@ export const proposePayment = Effect.fn('proposePayment')(function* (
       paidBeforeCount: history.times,
       lastPaidOn: history.lastOn,
       status: 'proposed',
-    })}`;
+    })}
+    on conflict do nothing
+    returning id`;
+  if (inserted.length === 0) {
+    return yield* unresolvedDuplicate({ iban, cents, reference });
+  }
   return paymentView(yield* readPayment(id));
 });
 

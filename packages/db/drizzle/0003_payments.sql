@@ -24,6 +24,8 @@ CREATE TABLE "payment" (
 --> statement-breakpoint
 ALTER TABLE "payment" ADD CONSTRAINT "payment_sync_run_id_sync_run_id_fk" FOREIGN KEY ("sync_run_id") REFERENCES "public"."sync_run"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "payment_proposed_at_idx" ON "payment" USING btree ("proposed_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "payment_unresolved_key" ON "payment" USING btree ("payee_iban","amount_cents","reference") WHERE "payment"."status" in ('proposed', 'submitted', 'outcome_unclear');
+--> statement-breakpoint
 -- What an agent proposed and David approved never changes, and a status
 -- moves only forward: proposed to cancelled or submitted, submitted to an
 -- outcome. So no bug can turn a finished payment back into one that may be

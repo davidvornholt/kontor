@@ -153,7 +153,7 @@ describe('proposing a payment', () => {
     await harness.run(proposePayment({ ...invoice, ...reference }));
     expect(
       await failure(harness.run(proposePayment({ ...invoice, ...reference }))),
-    ).toContain('still open');
+    ).toContain('waiting for David');
   });
 
   it('needs the account to pay from when the archive holds several', async () => {
@@ -201,10 +201,13 @@ describe('approving a payment', () => {
   });
 
   it('keeps a payment run out of the sync status and lets the next sync archive the transfer', async () => {
+    const before = await status();
     const payment = await propose({ reference: 'Rechnung archiviert' });
     await approve(payment);
     const afterPayment = await status();
-    expect(afterPayment.approvalNeeded).toBe(false);
+    expect(afterPayment).toEqual(before);
+    expect(before.lastSyncOutcome).toBe('ok');
+    expect(before.lastSyncAt).not.toBeNull();
     const report = await harness.run(runSync());
     expect(report.outcome).toBe('ok');
     const [booked] = await harness.run(
@@ -249,11 +252,21 @@ describe('a payee check that does not match', () => {
     expect(sentSegments()).not.toContain('HKVPA');
   });
 
-  it('names the payee the bank holds for a close match', async () => {
+  it('names the payee the bank holds for a close match, but not in the run the reader can see', async () => {
     const payment = await propose({ payee: 'Stadtwerk Köln' });
     const { result } = await approve(payment);
     expect(result.message).toContain('Stadtwerke Köln');
     expect(result.verificationOfPayee?.suggestedName).toBe('Stadtwerke Köln');
+    const runs = await harness.run(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient;
+        return yield* sql<{ readonly message: string | null }>`
+          select message from sync_run where kind = 'payment'`;
+      }),
+      'kontor_reader',
+    );
+    expect(runs.length).toBeGreaterThan(0);
+    expect(JSON.stringify(runs)).not.toContain('Stadtwerk');
   });
 });
 
@@ -280,6 +293,27 @@ describe('the pushTAN', () => {
     expect(result.status).toBe('outcome_unclear');
     expect(result.message).toContain('decline it');
     expect(harness.bank.transfers.length).toBe(transfers);
+    // It may still be paid, so the same invoice is not proposed again.
+    expect(
+      await failure(
+        harness.run(
+          proposePayment({ ...invoice, reference: payment.reference }),
+        ),
+      ),
+    ).toContain('may have been paid');
+  });
+
+  it('asks the bank no more often than its parameters allow', async () => {
+    harness.bank.controls.approveAfterPolls(1_000_000);
+    const payment = await propose();
+    const before = harness.bank.log.length;
+    const { result } = await approve(payment);
+    const polls = harness.bank.log
+      .slice(before)
+      .filter((entry) => entry.tanProcess === 'S');
+    expect(result.status).toBe('outcome_unclear');
+    // The simulated bank allows ten status requests.
+    expect(polls).toHaveLength(10);
   });
 });
 

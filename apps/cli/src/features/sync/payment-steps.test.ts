@@ -26,22 +26,22 @@ const response = (fields: Partial<TransferResponse>): TransferResponse => ({
   ...fields,
 });
 
-const fresh = { confirmed: false, answers: [] };
+const fresh: ReadonlyArray<{ code: number; text: string }> = [];
 
 describe('what Kontor does after an answer', () => {
-  it('confirms a match the bank hands back for a decision, once', () => {
-    const handedBack = response({
-      requiresVopConfirmation: true,
-      vop: vop('match'),
+  // A bank that holds a match without asking for strong authentication
+  // executes on the confirmation alone (DK E.8.1, 3076 without 3091).
+  it('confirms nothing, not even a match the bank hands back for a decision', () => {
+    expect(
+      nextAction(
+        response({ requiresVopConfirmation: true, vop: vop('match') }),
+        fresh,
+      ),
+    ).toMatchObject({
+      _tag: 'End',
+      drop: true,
+      ending: { status: 'not_executed', payeeCheck: { result: 'match' } },
     });
-    expect(nextAction(handedBack, fresh)).toEqual({ _tag: 'Confirm' });
-    expect(nextAction(handedBack, { ...fresh, confirmed: true })).toMatchObject(
-      {
-        _tag: 'End',
-        drop: true,
-        ending: { status: 'payee_mismatch' },
-      },
-    );
   });
 
   it.each(['closeMatch', 'noMatch', 'notApplicable'] as const)(
@@ -105,11 +105,25 @@ describe('what Kontor does after an answer', () => {
 
   it('stops syncs after a refusal before the payee check, which may be the PIN', () => {
     const answers = [{ code: 9931, text: 'PIN falsch' }];
-    expect(
-      nextAction(response({ success: false }), { ...fresh, answers }),
-    ).toMatchObject({
+    expect(nextAction(response({ success: false }), answers)).toMatchObject({
       ending: {
         status: 'not_executed',
+        runOutcome: 'bank_rejected',
+        blocks: 'bank_rejected',
+      },
+    });
+  });
+});
+
+describe('a refusal the bank may have executed all the same', () => {
+  it('still stops syncs when it came before the payee check', () => {
+    expect(
+      nextAction(response({ success: false, outcomeUncertain: true }), [
+        { code: 9000, text: 'Auftrag abgelehnt' },
+      ]),
+    ).toMatchObject({
+      ending: {
+        status: 'outcome_unclear',
         runOutcome: 'bank_rejected',
         blocks: 'bank_rejected',
       },

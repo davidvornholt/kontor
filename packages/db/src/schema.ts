@@ -12,6 +12,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -260,5 +261,12 @@ export const payment = pgTable(
   (table) => [
     index('payment_proposed_at_idx').on(table.proposedAt),
     check('payment_amount_check', sql`${table.amountCents} > 0`),
+    // One open or unresolved payment per IBAN, amount and reference, so the
+    // same invoice is never proposed twice while one may still be paid.
+    uniqueIndex('payment_unresolved_key')
+      .on(table.payeeIban, table.amountCents, table.reference)
+      .where(
+        sql`${table.status} in ('proposed', 'submitted', 'outcome_unclear')`,
+      ),
   ],
 );

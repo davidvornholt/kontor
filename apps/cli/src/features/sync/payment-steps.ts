@@ -10,10 +10,11 @@ import type { PayeeCheck, PaymentStatus } from './payment-proposals';
 import { describeAnswers } from './run-support';
 
 // What Kontor does after each answer to a transfer, decided from that answer
-// alone so every path can be tested without a bank. Kontor goes on only with
-// a payee check that reported a match: it confirms a match the bank hands
-// back for a decision, at most once, and waits for the pushTAN of a match.
-// Everything else ends the transfer.
+// alone so every path can be tested without a bank. Kontor goes on only to
+// wait for the pushTAN of a match. It confirms nothing: a bank that hands a
+// result back for a decision, a match included, may execute on the
+// confirmation alone (3076, no strong authentication needed), which would
+// move money without David's pushTAN. Everything else ends the transfer.
 
 export type Ending = {
   readonly status: Exclude<
@@ -29,7 +30,6 @@ export type Ending = {
 };
 
 export type Action =
-  | { readonly _tag: 'Confirm' }
   | { readonly _tag: 'AwaitPushTan' }
   // `drop` ends the transfer at the bank first, which nothing else does.
   | { readonly _tag: 'End'; readonly ending: Ending; readonly drop: boolean };
@@ -94,20 +94,23 @@ const finalAnswer = (
     };
   }
   const reason = response.failureReason ?? describeAnswers(answers);
+  // A refusal before the payee check may be the bank refusing the PIN, so it
+  // stops syncs whatever became of the transfer.
+  const refusedLogin = response.vop === undefined && isRejection(answers);
+  const blocks = refusedLogin ? { blocks: 'bank_rejected' as const } : {};
   if (response.outcomeUncertain) {
     return {
       _tag: 'End',
       drop: false,
       ending: {
         status: 'outcome_unclear',
-        message: `The transfer stopped, and the bank may have executed it all the same (${reason}). Check the account before proposing it again.`,
+        message: `The transfer stopped, and the bank may have executed it all the same (${reason}). David checks his banking app; Kontor does not propose it again.`,
         payeeCheck,
-        runOutcome: 'error',
+        runOutcome: refusedLogin ? 'bank_rejected' : 'error',
+        ...blocks,
       },
     };
   }
-  // A refusal before the payee check may be the bank refusing the PIN.
-  const refusedLogin = response.vop === undefined && isRejection(answers);
   return {
     _tag: 'End',
     drop: false,
@@ -116,21 +119,30 @@ const finalAnswer = (
       message: `The transfer was not executed (${reason}).`,
       payeeCheck,
       runOutcome: refusedLogin ? 'bank_rejected' : 'ok',
-      ...(refusedLogin ? { blocks: 'bank_rejected' as const } : {}),
+      ...blocks,
     },
   };
 };
 
+const confirmationAsked = (vop: VopResult): Action => ({
+  _tag: 'End',
+  drop: true,
+  ending: {
+    status: 'not_executed',
+    message:
+      'The payee matched, but the bank asked Kontor to confirm the transfer instead of asking David for the pushTAN. Kontor confirms nothing, so it dropped the transfer and nothing was paid. David pays this invoice himself.',
+    payeeCheck: payeeCheckOf(vop),
+    runOutcome: 'ok',
+  },
+});
+
 export const nextAction = (
   response: TransferResponse,
-  state: {
-    readonly confirmed: boolean;
-    readonly answers: ReadonlyArray<BankAnswer>;
-  },
+  answers: ReadonlyArray<BankAnswer>,
 ): Action => {
   if (response.requiresVopConfirmation) {
-    return response.vop?.result === 'match' && !state.confirmed
-      ? { _tag: 'Confirm' }
+    return response.vop?.result === 'match'
+      ? confirmationAsked(response.vop)
       : mismatch(response.vop);
   }
   if (response.requiresTan) {
@@ -143,13 +155,13 @@ export const nextAction = (
       ? { _tag: 'AwaitPushTan' }
       : mismatch(response.vop);
   }
-  return finalAnswer(response, state.answers);
+  return finalAnswer(response, answers);
 };
 
 export const pushTanTimedOut = (vop: VopResult | undefined): Ending => ({
   status: 'outcome_unclear',
   message:
-    'No pushTAN approval arrived in time, so Kontor ended the transfer. If S-pushTAN still shows the approval, decline it. Check the account before proposing the payment again.',
+    'No pushTAN approval arrived in time, so Kontor ended the transfer. If S-pushTAN still shows the approval, decline it. David checks his banking app; Kontor does not propose it again.',
   payeeCheck: payeeCheckOf(vop),
   runOutcome: 'ok',
 });
@@ -157,7 +169,7 @@ export const pushTanTimedOut = (vop: VopResult | undefined): Ending => ({
 export const tooManySteps = (vop: VopResult | undefined): Ending => ({
   status: 'outcome_unclear',
   message:
-    'The bank kept asking for another step, so Kontor ended the transfer. Check the account before proposing it again.',
+    'The bank kept asking for another step, so Kontor ended the transfer. David checks his banking app; Kontor does not propose it again.',
   payeeCheck: payeeCheckOf(vop),
   runOutcome: 'error',
 });
@@ -175,11 +187,16 @@ export const failedEnding = (error: CallFailure, answered: boolean): Ending =>
       }
     : {
         status: 'outcome_unclear',
-        message: `${error.message}. Kontor does not know what the bank made of the transfer. Check the account before proposing it again.`,
+        message: `${error.message}. Kontor does not know what the bank made of the transfer. David checks his banking app; Kontor does not propose it again.`,
         payeeCheck: null,
         runOutcome: 'error',
         ...(answered ? {} : { blocks: 'outcome_unclear' as const }),
       };
+
+// The run record is readable by the reader role, which sees no payments, so
+// it names only the outcome, never the payee.
+export const runMessageOf = (ending: Ending): string =>
+  `A payment ended as ${ending.status}.`;
 
 export const eventsOf = (
   ending: Ending,
@@ -192,6 +209,6 @@ export const eventsOf = (
         {
           kind: ending.blocks,
           at,
-          detail: describeAnswers(answers) || ending.message,
+          detail: describeAnswers(answers) || runMessageOf(ending),
         },
       ];

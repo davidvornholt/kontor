@@ -1,5 +1,5 @@
 {
-  "id": "3224c98e-40d7-4650-aa5d-6912e2425d18",
+  "id": "8734c2f6-43f5-460f-9dfd-08ad279a7f31",
   "prevId": "88bc1955-0cd3-4e26-805b-a6726daaa162",
   "version": "7",
   "dialect": "postgresql",
@@ -727,6 +727,34 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payment_unresolved_key": {
+          "name": "payment_unresolved_key",
+          "columns": [
+            {
+              "expression": "payee_iban",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "amount_cents",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "reference",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"payment\".\"status\" in ('proposed', 'submitted', 'outcome_unclear')",
           "concurrently": false,
           "method": "btree",
           "with": {}

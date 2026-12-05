@@ -116,7 +116,7 @@ describe('payments', () => {
       `insert into payment (id, proposed_at, invoice, payee_name, payee_iban, amount_cents,
          reference, from_iban, end_to_end_id, paid_before_count, status)
        values ($1, now(), 'Rechnung 1', 'Stadtwerke Köln', 'DE02370501980001802057', 8999,
-         'Rechnung 1', 'DE02120300000000202051', $2, 0, 'proposed')`,
+         $2, 'DE02120300000000202051', $2, 0, 'proposed')`,
       [id, endToEndId],
     );
   };
@@ -179,5 +179,11 @@ describe('payments', () => {
     await expect(owner.query('truncate payment cascade')).rejects.toThrow(
       'append-only',
     );
+  });
+
+  it('keeps one unresolved payment per IBAN, amount and reference', async () => {
+    await expect(
+      propose(otherId.replace('102', '103'), 'KONTOR-GUARD-2'),
+    ).rejects.toThrow('duplicate key');
   });
 });

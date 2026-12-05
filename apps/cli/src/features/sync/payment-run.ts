@@ -3,11 +3,7 @@ import { approvalStatus, readApprovalFacts } from '@kontor/archive/approval';
 import { Clock, Duration, Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { Settings } from '../../shared/settings';
-import {
-  readBankConnection,
-  recordBankContact,
-  writeRun,
-} from './archive-writes';
+import { readBankConnection, writeRun } from './archive-writes';
 import { type OnLockSession, withBankLock } from './bank-lock';
 import {
   type BankAnswer,
@@ -31,6 +27,7 @@ import {
   failedEnding,
   nextAction,
   pushTanTimedOut,
+  runMessageOf,
   tooManySteps,
 } from './payment-steps';
 import { nowIso } from './run-support';
@@ -51,9 +48,9 @@ export type ApproveOptions = {
   readonly approvalTimeout: Duration.Duration;
 };
 
-// A transfer takes the order, perhaps a confirmation of a match, and the
-// pushTAN; a bank that asks for more is not followed.
-const maxSteps = 4;
+// A transfer takes the order and the pushTAN, which a bank may ask for once
+// more after the first; a bank that asks for more is not followed.
+const maxSteps = 3;
 
 type Transfer = {
   readonly session: BankSession;
@@ -77,8 +74,12 @@ const answered = (
 const drop = (transfer: Transfer, response: TransferResponse) =>
   Effect.ignore(transfer.session.cancelTransfer(response.transferId));
 
-// Asks the bank about the pushTAN until David approved or declined it, or
-// the time is up; undefined when the time is up.
+// Status requests Kontor sends when the bank sets no limit, as login does.
+const defaultStatusRequests = 60;
+
+// Asks the bank about the pushTAN at the pace and as often as its parameters
+// allow, until David approved or declined it; undefined when the time or the
+// requests ran out. No request goes out after the deadline.
 const awaitPushTan = Effect.fnUntraced(function* (
   transfer: Transfer,
   response: TransferResponse,
@@ -87,62 +88,61 @@ const awaitPushTan = Effect.fnUntraced(function* (
   yield* options.say(
     'Approve the transfer in your S-pushTAN app; Kontor is waiting.',
   );
-  const interval = Duration.max(
-    Duration.seconds(
-      session.selectedTanMethod()?.decoupled
-        ?.waitingSecondsBetweenStatusRequests ?? 0,
-    ),
-    options.minPollInterval,
-  );
+  const timing = session.selectedTanMethod()?.decoupled;
+  const wait = (seconds: number | undefined) =>
+    Duration.max(Duration.seconds(seconds ?? 0), options.minPollInterval);
+  const limit =
+    timing?.maxStatusRequests !== undefined && timing.maxStatusRequests > 0
+      ? timing.maxStatusRequests
+      : defaultStatusRequests;
   const deadline =
     (yield* Clock.currentTimeMillis) +
     Duration.toMillis(options.approvalTimeout);
   const poll = (
     current: TransferResponse,
+    sent: number,
   ): Effect.Effect<TransferResponse | undefined, CallFailure> =>
     Effect.gen(function* () {
       if (!current.requiresTan) {
         return current;
       }
+      if (sent >= limit) {
+        return;
+      }
+      yield* Effect.sleep(
+        wait(
+          sent === 0
+            ? timing?.waitingSecondsBeforeFirstStatusRequest
+            : timing?.waitingSecondsBetweenStatusRequests,
+        ),
+      );
       if ((yield* Clock.currentTimeMillis) >= deadline) {
         return;
       }
-      yield* Effect.sleep(interval);
       const next = yield* session.continueTransfer(current.tanReference ?? '');
-      return yield* poll(answered(transfer, next));
+      return yield* poll(answered(transfer, next), sent + 1);
     });
-  return yield* poll(response);
+  return yield* poll(response, 0);
 });
 
 const drive = (
   transfer: Transfer,
   response: TransferResponse,
-  step: { readonly count: number; readonly confirmed: boolean },
+  steps: number,
 ): Effect.Effect<Ending, CallFailure> =>
   Effect.gen(function* () {
-    if (step.count >= maxSteps) {
+    if (steps >= maxSteps) {
       yield* drop(transfer, response);
       return tooManySteps(response.vop);
     }
-    const action = nextAction(response, {
-      confirmed: step.confirmed,
-      answers: transfer.answers,
-    });
-    const after = { count: step.count + 1, confirmed: step.confirmed };
-    if (action._tag === 'Confirm') {
-      const next = yield* transfer.session.confirmTransfer(response.transferId);
-      return yield* drive(transfer, answered(transfer, next), {
-        ...after,
-        confirmed: true,
-      });
-    }
+    const action = nextAction(response, transfer.answers);
     if (action._tag === 'AwaitPushTan') {
       const next = yield* awaitPushTan(transfer, response);
       if (next === undefined) {
         yield* drop(transfer, response);
         return pushTanTimedOut(response.vop);
       }
-      return yield* drive(transfer, next, after);
+      return yield* drive(transfer, next, steps + 1);
     }
     if (action.drop) {
       yield* drop(transfer, response);
@@ -164,12 +164,7 @@ const sendTransfer = (
       endToEndId: payment.endToEndId,
     })
     .pipe(
-      Effect.flatMap((first) =>
-        drive(transfer, answered(transfer, first), {
-          count: 0,
-          confirmed: false,
-        }),
-      ),
+      Effect.flatMap((first) => drive(transfer, answered(transfer, first), 0)),
       Effect.catch((error: CallFailure) =>
         Effect.succeed(failedEnding(error, transfer.answers.length > 0)),
       ),
@@ -197,7 +192,7 @@ const finish = Effect.fn('finishPayment')(function* (
         startedAt: run.startedAt,
         finishedAt,
         outcome: ending.runOutcome,
-        message: ending.message,
+        message: runMessageOf(ending),
         answers,
         accounts: [],
         events: eventsOf(ending, answers, finishedAt),
@@ -222,7 +217,7 @@ const finish = Effect.fn('finishPayment')(function* (
 // Replaced when the run records how it ended, so it stays only after a run
 // that died.
 const submittedMessage =
-  'Kontor sent this transfer and did not record how it ended. Check the account before proposing it again.';
+  'Kontor sent this transfer and did not record how it ended. David checks his banking app; Kontor does not propose it again.';
 
 // The proposal David approved, unchanged and not yet sent.
 const approvedProposal = Effect.fn('approvedProposal')(function* (
@@ -291,18 +286,26 @@ const approveHoldingBankLock = Effect.fn('approveHoldingBankLock')(function* (
   const payment = yield* approvedProposal(options);
   const { session, account, tanMethodId } = yield* transferSession(payment);
   const startedAt = yield* nowIso;
-  const claimed = yield* sql`
-    update payment set status = 'submitted', approved_at = ${startedAt},
-      message = ${submittedMessage}
-    where id = ${payment.id} and status = 'proposed'
-    returning id`;
-  if (claimed.length === 0) {
+  const runId = crypto.randomUUID();
+  // The claim and the bank contact commit together, on the lock's session
+  // (see bank-lock.ts): a claimed payment always has its contact on record,
+  // and a contact that fails leaves the proposal open.
+  yield* onLockSession(sql`
+    with claimed as (
+      update payment set status = 'submitted', approved_at = ${startedAt},
+        message = ${submittedMessage}
+      where id = ${payment.id} and status = 'proposed'
+      returning id
+    )
+    insert into bank_contact (id, started_at)
+    select ${runId}, ${startedAt} from claimed`);
+  // Only this run, holding the bank lock, can have submitted the payment.
+  const claimed = yield* readPayment(payment.id);
+  if (claimed.status !== 'submitted' || claimed.approvedAt === null) {
     return yield* new PaymentError({
-      message: `Payment ${payment.id} was approved or cancelled meanwhile; nothing was sent.`,
+      message: `Payment ${payment.id} was cancelled meanwhile; nothing was sent.`,
     });
   }
-  const runId = crypto.randomUUID();
-  yield* recordBankContact(runId, startedAt, onLockSession);
   yield* options.say('Sending the transfer; the bank checks the payee.');
   const transfer: Transfer = { session, options, answers: [] };
   const ending = yield* sendTransfer(transfer, account, payment);

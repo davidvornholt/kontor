@@ -318,12 +318,15 @@ const makeSession = (client: FinTSClient) => ({
       ),
     ).pipe(Effect.map((response) => statementsFrom(response, format)));
   },
-  // Whether the bank allows transfers from the account and checks the payee
-  // of every transfer (verification of payee for HKCCS), as its parameters
-  // say; Kontor sends no transfer the bank would not check.
+  // Whether the bank allows transfers from the account, checks the payee of
+  // every transfer (verification of payee for HKCCS) and asks for a TAN for
+  // it, as its parameters say; Kontor sends no transfer otherwise.
   canTransferWithPayeeCheck: (account: BankAccount): boolean =>
     client.canTransfer(account) &&
-    vopRequiredFor(client.config.getTransactionParameters('HKVPP')),
+    vopRequiredFor(client.config.getTransactionParameters('HKVPP')) &&
+    client.config.bankingInformation.bpd?.allowedTransactions.find(
+      (transaction) => transaction.transId === 'HKCCS',
+    )?.tanRequired === true,
   // The transfer steps, each returning lib-fints's response as it is: the
   // payment path reads the payee check and the outcome from it.
   transfer: (account: BankAccount, transfer: CreditTransfer) =>
@@ -332,8 +335,6 @@ const makeSession = (client: FinTSClient) => ({
     call('Transfer approval status request', () =>
       client.transferWithTan(reference),
     ),
-  confirmTransfer: (transferId: string) =>
-    call('Transfer confirmation', () => client.confirmTransfer(transferId)),
   cancelTransfer: (transferId: string) =>
     call('Transfer cancellation', () => client.cancelTransfer(transferId)),
   continueStatements: (account: BankAccount, reference: string) => {

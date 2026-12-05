@@ -14,9 +14,8 @@ import { type Program, resolve } from '../shared/command-program';
 import { sshOriginalCommand } from '../shared/settings';
 import { type CommandEffect, json, printed } from './command-support';
 
-// The payment commands (issue #7), which the payment door serves to agents.
-// It is a door of its own, with its own SSH key, so the read-only agent door
-// stays read-only.
+// The payment door is a door of its own, with its own SSH key, so the
+// read-only agent door stays read-only.
 
 // How often Kontor asks whether David approved the pushTAN, at the least,
 // and how long it waits before it ends the transfer.
@@ -81,7 +80,7 @@ const approveCommand = defineCommand(
     summary:
       'Send a proposal David approved; he then approves the pushTAN (waits up to 5 minutes)',
     description:
-      'Run it only after David approved this proposal in the thread, with the IBAN and amount he saw. The bank checks the payee first: anything but a match drops the transfer, and nothing can send it anyway. On a match the bank sends David a pushTAN, and the transfer executes only when he approves it. A proposal reaches the bank at most once.',
+      'Run it only after David approved this proposal in the thread, with the IBAN and amount he saw. The bank checks the payee first: anything but a match drops the transfer, and Kontor confirms nothing. On a match the bank sends David a pushTAN, and the transfer executes only when he approves it. A proposal reaches the bank at most once.',
     flags: {
       id: flag.text('id', 'The payment David approved'),
       iban: flag.text('iban', 'The IBAN David approved'),
@@ -129,7 +128,6 @@ export const paymentDoorProgram: Program<CommandEffect> = {
   commands: paymentCommands,
 };
 
-// Runs what the agent asked for, if the payment door serves it.
 export const runPaymentDoor = (line: string): CommandEffect => {
   const args = doorArguments(line, paymentDoorCommands);
   if (Result.isFailure(args)) {
