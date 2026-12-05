@@ -1,7 +1,5 @@
 import type { RequestSegment } from './wire';
 
-// The order a transfer message carries: HKCCS and its pain.001 document.
-
 export type Order = {
   readonly pain: string;
   readonly debtorIban: string;

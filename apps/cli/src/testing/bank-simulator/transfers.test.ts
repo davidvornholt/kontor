@@ -266,8 +266,13 @@ describe('what the bank checks in a transfer message', () => {
       { name: simulatedHolder, iban: currentIban, bic: 'COLSDE33XXX' },
       { ...invoice, name },
     ).bytes;
+  const pain001 = 'urn:iso:std:iso:20022:tech:xsd:pain.001.001.09';
   const request = (
-    order: { readonly name: string; readonly account?: string },
+    order: {
+      readonly pain: string;
+      readonly account?: string;
+      readonly descriptor?: string;
+    },
     first: RequestSegment,
     hktanFor = 'HKCCS',
   ): ReadonlyArray<RequestSegment> => [
@@ -275,8 +280,8 @@ describe('what the bank checks in a transfer message', () => {
     {
       header: { segId: 'HKCCS', segNr: 4 },
       account: { iban: order.account ?? currentIban, bic: 'COLSDE33XXX' },
-      sepaDescriptor: 'urn:iso:std:iso:20022:tech:xsd:pain.001.001.09',
-      sepaPainMessage: pain(order.name),
+      sepaDescriptor: order.descriptor ?? pain001,
+      sepaPainMessage: order.pain,
     },
     {
       header: { segId: 'HKTAN', segNr: 5 },
@@ -295,39 +300,55 @@ describe('what the bank checks in a transfer message', () => {
     const answer = handleTransfer(
       bankState,
       dialog(),
-      request({ name: 'Stadtwerke Köln' }, hkvpp, 'HKSAL'),
+      request({ pain: pain('Stadtwerke Köln') }, hkvpp, 'HKSAL'),
     );
     expect(codes(answer)).toEqual([9050]);
     expect(bankState.pending.size).toBe(0);
   });
 
-  it('authorises a deviation only for the order exactly as checked', () => {
-    const bankState = state();
-    const ownDialog = dialog();
-    const checked = handleTransfer(
-      bankState,
-      ownDialog,
-      request({ name: 'Mallory Betrug GmbH' }, hkvpp),
-    );
-    const [vopId] = checked.flatMap((value) =>
-      value.kind === 'structured' && value.segId === 'HIVPP'
-        ? [value.fields.vopId as string]
-        : [],
-    );
-    expect(vopId).toBeDefined();
-    const hkvpa: RequestSegment = {
-      header: { segId: 'HKVPA', segNr: 3 },
-      vopId,
-    };
-    const otherAccount = handleTransfer(
-      bankState,
-      ownDialog,
-      request(
-        { name: 'Mallory Betrug GmbH', account: 'DE66370501980009876543' },
-        hkvpa,
-      ),
-    );
-    expect(codes(otherAccount)).toEqual([9210]);
-    expect(bankState.pending.size).toBe(0);
-  });
+  // The document stays the same, so only the changed field can tell the
+  // authorised order from the checked one.
+  it.each([
+    ['account', { account: 'DE66370501980009876543' }],
+    [
+      'descriptor',
+      { descriptor: 'urn:iso:std:iso:20022:tech:xsd:pain.001.001.03' },
+    ],
+  ])(
+    'authorises a deviation only for the order as checked, not another %s',
+    (_field, change) => {
+      const bankState = state();
+      const ownDialog = dialog();
+      const checkedPain = pain('Mallory Betrug GmbH');
+      const checked = handleTransfer(
+        bankState,
+        ownDialog,
+        request({ pain: checkedPain }, hkvpp),
+      );
+      const [vopId] = checked.flatMap((value) =>
+        value.kind === 'structured' && value.segId === 'HIVPP'
+          ? [value.fields.vopId as string]
+          : [],
+      );
+      expect(vopId).toBeDefined();
+      const hkvpa: RequestSegment = {
+        header: { segId: 'HKVPA', segNr: 3 },
+        vopId,
+      };
+      const changed = handleTransfer(
+        bankState,
+        ownDialog,
+        request({ pain: checkedPain, ...change }, hkvpa),
+      );
+      expect(codes(changed)).toEqual([9210]);
+      expect(bankState.pending.size).toBe(0);
+      const same = handleTransfer(
+        bankState,
+        ownDialog,
+        request({ pain: checkedPain }, hkvpa),
+      );
+      expect(codes(same)).toEqual([30, 3955]);
+      expect(bankState.pending.size).toBe(1);
+    },
+  );
 });
