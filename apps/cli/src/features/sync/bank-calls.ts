@@ -22,8 +22,8 @@ export const errorText = (value: unknown): string =>
 // timeout, a failing HTTP status, an unreadable answer) and an answer it
 // could not process (statements that do not parse) as a response with
 // `success: false` and an `error`, instead of throwing, also when a later
-// message of the same dialog failed, such as the SEPA account details or the
-// dialog end. The error is thrown as its original error, which fails the
+// message of the same dialog failed, such as the SEPA account details, but
+// not the dialog end. The error is thrown as its original error, which fails the
 // request like any other. Read as a reply, a failed response would pass for a
 // refusal or for an account without bookings.
 const unlessFailed = async <A extends ClientResponse>(
