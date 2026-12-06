@@ -22,8 +22,8 @@ export const errorText = (value: unknown): string =>
 // timeout, a failing HTTP status, an unreadable answer) and an answer it
 // could not process (statements that do not parse) as a response with
 // `success: false` and an `error`, instead of throwing, also when a later
-// message of the same dialog failed, such as the SEPA account details or the
-// dialog end. The error is thrown as its original error, which fails the
+// message of the same dialog failed, such as the SEPA account details, but
+// not the dialog end. The error is thrown as its original error, which fails the
 // request like any other. Read as a reply, a failed response would pass for a
 // refusal or for an account without bookings.
 const unlessFailed = async <A extends ClientResponse>(
@@ -46,17 +46,28 @@ export const attempt = <A>(
       callFailure(`${label} failed: ${errorText(cause)}`, cause),
   });
 
-// A transfer step is the exception: lib-fints decides it from the bank's
-// answers itself, and doesn't add a later message's failure. A lost answer
-// once the bank has the order comes back with `outcomeUncertain`, one before
-// that is thrown, and a lost answer to the dialog end after the bank
-// accepted the transfer still counts as accepted. So a transfer step's
-// response carries an error only when the dialog failed before the order
-// went out, as in the login.
 export const call = <A extends ClientResponse>(
   label: string,
   run: () => Promise<A>,
 ): Effect.Effect<A, CallFailure> => attempt(label, () => unlessFailed(run));
+
+// A transfer step reports what became of the transfer itself: once the order
+// went out, a lost answer comes back with `outcomeUncertain` and its cause in
+// `error`, which the payment path records as unclear together with the payee
+// check. A failed response without it failed before the order went out, as in
+// the login, and fails the request like any other.
+export const transferCall = <
+  A extends ClientResponse & { readonly outcomeUncertain: boolean },
+>(
+  label: string,
+  run: () => Promise<A>,
+): Effect.Effect<A, CallFailure> =>
+  attempt(label, async () => {
+    const response = await run();
+    return response.outcomeUncertain
+      ? response
+      : unlessFailed(async () => response);
+  });
 
 // A statement response's error comes from lib-fints's statement parsers
 // when its cause is a CamtParsingError, or a SyntaxError from the MT940

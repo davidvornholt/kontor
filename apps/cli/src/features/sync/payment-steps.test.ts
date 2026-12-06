@@ -13,18 +13,26 @@ const vop = (result: VopResult['result']): VopResult => ({
   reasons: [],
 });
 
-const response = (fields: Partial<TransferResponse>): TransferResponse => ({
-  success: true,
-  requiresTan: false,
-  requiresVopConfirmation: false,
-  outcomeUncertain: false,
-  dialogId: 'SIM-DIALOG-1',
-  bankingInformationUpdated: false,
-  transferId: 'transfer-1',
-  endToEndId: 'KONTOR-1',
-  bankAnswers: [],
-  ...fields,
-});
+// A response as lib-fints builds it: `retrySafe` exactly for a failure that
+// is not uncertain.
+const response = (fields: Partial<TransferResponse>): TransferResponse => {
+  const built = {
+    success: true,
+    requiresTan: false,
+    requiresVopConfirmation: false,
+    outcomeUncertain: false,
+    dialogId: 'SIM-DIALOG-1',
+    bankingInformationUpdated: false,
+    transferId: 'transfer-1',
+    endToEndId: 'KONTOR-1',
+    bankAnswers: [],
+    ...fields,
+  };
+  return {
+    ...built,
+    retrySafe: !(built.success || built.outcomeUncertain),
+  } as TransferResponse;
+};
 
 const fresh: ReadonlyArray<{ code: number; text: string }> = [];
 

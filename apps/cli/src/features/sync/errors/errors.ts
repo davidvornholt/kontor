@@ -50,8 +50,8 @@ const decodedReplyErrors = [
   'Bank still announces more data (code 3040) after',
 ];
 
-// The transfer steps throw lib-fints's BankCommunicationError, with the
-// connection's error as its cause.
+// lib-fints's BankCommunicationError carries the connection's error as its
+// cause, if there is one.
 const connectionError = (cause: Error): Error =>
   cause.name === 'BankCommunicationError' && cause.cause instanceof Error
     ? cause.cause

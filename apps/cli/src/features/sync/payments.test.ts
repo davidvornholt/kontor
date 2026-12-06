@@ -185,6 +185,17 @@ describe('a payee check that does not match', () => {
       verificationOfPayee: { result: 'notApplicable', code: 'RVNA' },
     });
     expect(sentSegments()).not.toContain('HKVPA');
+    const [run] = await harness.run(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient;
+        return yield* sql<{
+          readonly bankAnswers: ReadonlyArray<{ readonly code: number }>;
+        }>`
+          select bank_answers as "bankAnswers" from sync_run
+          where kind = 'payment' order by started_at desc limit 1`;
+      }),
+    );
+    expect(run?.bankAnswers.at(-1)?.code).toBe(100);
   });
 
   it('names the payee the bank holds for a close match, but not in the run the reader can see', async () => {

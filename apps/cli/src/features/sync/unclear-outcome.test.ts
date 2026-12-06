@@ -214,15 +214,17 @@ describe('a sync whose statement answer is lost', () => {
 });
 
 describe('a bank contact whose later message gets no answer', () => {
+  // lib-fints keeps a call's response when only the dialog end fails: the
+  // data has arrived, and the dialog is over either way.
   it(
-    'fails a sync whose dialog end gets no answer',
+    'keeps a sync whose dialog end gets no answer',
     async () => {
       expect(await login()).toBe('ok');
       harness.bank.controls.failMessagesWith('HKEND');
       const report = await harness.run(runSync());
       harness.bank.controls.failMessagesWith(undefined);
-      expect(report.outcome).toBe('error');
-      expect(report.message).toContain('503');
+      expect(report.outcome).toBe('ok');
+      expect(report.transactionsFetched).toBeGreaterThan(0);
     },
     timeoutMs,
   );

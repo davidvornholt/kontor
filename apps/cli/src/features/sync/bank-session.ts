@@ -12,7 +12,13 @@ import {
 
 import { toFintsDate } from '@kontor/archive/dates';
 import { Effect, Redacted } from 'effect';
-import { attempt, call, errorText, statementCall } from './bank-calls';
+import {
+  attempt,
+  call,
+  errorText,
+  statementCall,
+  transferCall,
+} from './bank-calls';
 import type { BankCredentials } from './credentials';
 import { BankSetupError } from './errors/errors';
 
@@ -286,9 +292,9 @@ const makeSession = (client: FinTSClient) => ({
   // The transfer steps, each returning lib-fints's response as it is: the
   // payment path reads the payee check and the outcome from it.
   transfer: (account: BankAccount, transfer: CreditTransfer) =>
-    call('Transfer', () => client.transfer(account, transfer)),
+    transferCall('Transfer', () => client.transfer(account, transfer)),
   continueTransfer: (reference: string) =>
-    call('Transfer approval status request', () =>
+    transferCall('Transfer approval status request', () =>
       client.transferWithTan(reference),
     ),
   cancelTransfer: (transferId: string) =>

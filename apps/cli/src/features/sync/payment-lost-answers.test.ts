@@ -51,6 +51,31 @@ describe('a payment whose bank answer is lost', () => {
     expect((await status()).approvalNeeded).toBe(false);
   });
 
+  it('reports an order whose answer is lost as unclear', async () => {
+    harness.bank.controls.failMessagesWith('HKCCS');
+    const payment = await propose();
+    const transfers = harness.bank.transfers.length;
+    const { result } = await approve(payment);
+    harness.bank.controls.failMessagesWith(undefined);
+    expect(result.status).toBe('outcome_unclear');
+    expect(harness.bank.transfers.length).toBe(transfers);
+    expect((await status()).approvalNeeded).toBe(false);
+  });
+
+  it('reports a dropped transfer whose dialog end gets no answer as unclear', async () => {
+    const payment = await propose({
+      payee: 'Arbeitgeber GmbH',
+      iban: 'DE89370400440532013000',
+    });
+    harness.bank.controls.failMessagesWith('HKEND');
+    const { result } = await approve(payment);
+    harness.bank.controls.failMessagesWith(undefined);
+    expect(result).toMatchObject({
+      status: 'outcome_unclear',
+      verificationOfPayee: { result: 'notApplicable' },
+    });
+  });
+
   // lib-fints returns a failed response, not an error, when the dialog
   // fails before the order goes out. Kontor does not know whether the bank
   // took the PIN, so syncs stop as after a sync's lost answer.
