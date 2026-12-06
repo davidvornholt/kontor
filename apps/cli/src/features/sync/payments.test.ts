@@ -185,7 +185,6 @@ describe('a payee check that does not match', () => {
       verificationOfPayee: { result: 'notApplicable', code: 'RVNA' },
     });
     expect(sentSegments()).not.toContain('HKVPA');
-    // The bank's answer to the end of the dropped transfer is on record
     const [run] = await harness.run(
       Effect.gen(function* () {
         const sql = yield* SqlClient;
