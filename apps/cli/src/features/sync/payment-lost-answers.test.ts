@@ -51,8 +51,6 @@ describe('a payment whose bank answer is lost', () => {
     expect((await status()).approvalNeeded).toBe(false);
   });
 
-  // Once the order went out, lib-fints reports a lost answer as an uncertain
-  // outcome. The login went through before, so syncs go on.
   it('reports an order whose answer is lost as unclear', async () => {
     harness.bank.controls.failMessagesWith('HKCCS');
     const payment = await propose();
@@ -64,8 +62,6 @@ describe('a payment whose bank answer is lost', () => {
     expect((await status()).approvalNeeded).toBe(false);
   });
 
-  // A dropped transfer counts as dropped only when lib-fints confirms that
-  // the bank cannot execute it, which needs the answer to the dialog end.
   it('reports a dropped transfer whose dialog end gets no answer as unclear', async () => {
     const payment = await propose({
       payee: 'Arbeitgeber GmbH',

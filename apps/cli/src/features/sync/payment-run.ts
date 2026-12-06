@@ -79,7 +79,7 @@ const drop = (
 ): Effect.Effect<Ending> =>
   transfer.session.cancelTransfer(response.transferId).pipe(
     Effect.map((cancelled) =>
-      cancelled === undefined || cancelled.retrySafe
+      cancelled === undefined || answered(transfer, cancelled).retrySafe
         ? ending
         : dropUnconfirmed(ending),
     ),

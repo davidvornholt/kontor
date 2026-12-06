@@ -224,6 +224,7 @@ describe('a bank contact whose later message gets no answer', () => {
       const report = await harness.run(runSync());
       harness.bank.controls.failMessagesWith(undefined);
       expect(report.outcome).toBe('ok');
+      expect(report.transactionsFetched).toBeGreaterThan(0);
     },
     timeoutMs,
   );
