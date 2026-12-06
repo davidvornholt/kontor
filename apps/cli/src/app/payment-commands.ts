@@ -78,9 +78,9 @@ const approveCommand = defineCommand(
   {
     name: 'approve-payment',
     summary:
-      'Send a proposal David approved; he then approves the pushTAN (waits up to 5 minutes)',
+      'Send a proposal David approved; the bank usually asks him for a pushTAN (waits up to 5 minutes)',
     description:
-      'Run it only after David approved this proposal in the thread, with the IBAN and amount he saw. The bank checks the payee first: anything but a match drops the transfer, and Kontor confirms nothing. On a match the bank sends David a pushTAN, and the transfer executes only when he approves it. A proposal reaches the bank at most once.',
+      'Run it only after David approved this proposal in the thread, with the IBAN and amount he saw, because the bank may execute the transfer on it alone. The bank checks the payee first: anything but a match drops the transfer, and Kontor confirms nothing. On a match the bank usually sends David a pushTAN and executes the transfer only when he approves it, but it may waive the pushTAN and execute the transfer straight away. A proposal reaches the bank at most once.',
     flags: {
       id: flag.text('id', 'The payment David approved'),
       iban: flag.text('iban', 'The IBAN David approved'),
@@ -124,7 +124,7 @@ export const paymentDoorProgram: Program<CommandEffect> = {
   summary:
     'Kontor’s payment door: propose payments, and send the ones David approved.',
   footer:
-    'Money moves only after David approved the proposal in the thread and then the pushTAN in his app. Any payee check other than a match stops the payment.',
+    'Money moves only after David approved the proposal in the thread. The bank usually asks for a pushTAN in his app as well, but it may execute the transfer without one, so his approval in the thread is the final one. Any payee check other than a match stops the payment.',
   commands: paymentCommands,
 };
 
