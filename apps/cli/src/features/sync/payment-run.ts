@@ -22,6 +22,7 @@ import {
   readPayment,
 } from './payment-proposals';
 import {
+  dropUnconfirmed,
   type Ending,
   eventsOf,
   failedEnding,
@@ -69,10 +70,21 @@ const answered = (
   return response;
 };
 
-// Ends the transfer at the bank. A failure leaves the dialog to time out,
-// which executes nothing the bank still waits for.
-const drop = (transfer: Transfer, response: TransferResponse) =>
-  Effect.ignore(transfer.session.cancelTransfer(response.transferId));
+// Ends the transfer at the bank and returns the ending, unclear unless
+// lib-fints confirms that the bank cannot execute the transfer.
+const drop = (
+  transfer: Transfer,
+  response: TransferResponse,
+  ending: Ending,
+): Effect.Effect<Ending> =>
+  transfer.session.cancelTransfer(response.transferId).pipe(
+    Effect.map((cancelled) =>
+      cancelled === undefined || cancelled.retrySafe
+        ? ending
+        : dropUnconfirmed(ending),
+    ),
+    Effect.catch(() => Effect.succeed(dropUnconfirmed(ending))),
+  );
 
 // Status requests Kontor sends when the bank sets no limit, as login does.
 const defaultStatusRequests = 60;
@@ -134,22 +146,19 @@ const drive = (
 ): Effect.Effect<Ending, CallFailure> =>
   Effect.gen(function* () {
     if (steps >= maxSteps) {
-      yield* drop(transfer, response);
-      return tooManySteps(response.vop);
+      return yield* drop(transfer, response, tooManySteps(response.vop));
     }
     const action = nextAction(response, transfer.answers);
     if (action._tag === 'AwaitPushTan') {
       const next = yield* awaitPushTan(transfer, response);
       if (next === undefined) {
-        yield* drop(transfer, response);
-        return pushTanTimedOut(response.vop);
+        return yield* drop(transfer, response, pushTanTimedOut(response.vop));
       }
       return yield* drive(transfer, next, steps + 1);
     }
-    if (action.drop) {
-      yield* drop(transfer, response);
-    }
-    return action.ending;
+    return action.drop
+      ? yield* drop(transfer, response, action.ending)
+      : action.ending;
   });
 
 const sendTransfer = (

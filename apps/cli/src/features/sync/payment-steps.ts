@@ -98,7 +98,8 @@ const finalAnswer = (
   // stops syncs whatever became of the transfer.
   const refusedLogin = response.vop === undefined && isRejection(answers);
   const blocks = refusedLogin ? { blocks: 'bank_rejected' as const } : {};
-  if (response.outcomeUncertain) {
+  // Only `retrySafe` says the bank did not execute it; anything else may have.
+  if (!response.retrySafe) {
     return {
       _tag: 'End',
       drop: false,
@@ -157,6 +158,19 @@ export const nextAction = (
   }
   return finalAnswer(response, answers);
 };
+
+// A transfer Kontor dropped, whose cancellation lib-fints could not confirm:
+// the bank's end of the dialog got no answer, or an approval in S-pushTAN may
+// have been given before it.
+export const dropUnconfirmed = (ending: Ending): Ending =>
+  ending.status === 'outcome_unclear'
+    ? ending
+    : {
+        ...ending,
+        status: 'outcome_unclear',
+        message:
+          'Kontor dropped the transfer, but the bank did not confirm that it will not execute it, for example because an approval in S-pushTAN may still be open. If S-pushTAN shows an approval for it, decline it. David checks his banking app; Kontor does not propose it again.',
+      };
 
 export const pushTanTimedOut = (vop: VopResult | undefined): Ending => ({
   status: 'outcome_unclear',
