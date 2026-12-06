@@ -46,7 +46,7 @@ export type AccountData = {
 
 export type RunRecord = {
   readonly id: string;
-  readonly kind: 'sync' | 'login';
+  readonly kind: 'sync' | 'login' | 'payment';
   readonly startedAt: string;
   readonly finishedAt: string;
   readonly outcome: SyncOutcome;

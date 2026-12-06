@@ -1,6 +1,6 @@
 # Kontor
 
-Kontor keeps a read-only, append-only archive of David's bank accounts, fetched over FinTS, and answers agent queries about it. `kontor help` lists its commands, and `kontor <command> --help` describes one.
+Kontor keeps a read-only, append-only archive of David's bank accounts, fetched over FinTS, answers agent queries about it, and sends the payments agents propose and David approves. `kontor help` lists its commands, and `kontor <command> --help` describes one.
 
 ## FinTS library
 
@@ -32,9 +32,21 @@ Agents reach Kontor only over a restricted SSH key on prod-1, whose forced comma
 
 The agent skill is in `apps/cli/skills/kontor`. Don't install it globally: Kontor is for life threads, never for code repositories. life's AGENTS.md points its threads to the skill in the z890's checkout, `~/dev/kontor/apps/cli/skills/kontor/SKILL.md`.
 
+## Payment door
+
+Agents propose payments through a door of their own, so the agent door stays read-only. Its forced command is `kontor payment-door`, which serves only `propose-payment`, `payments`, `approve-payment` and `cancel-payment`. It runs as `kontor_sync` with the bank secrets, like `kontor-login`, because `approve-payment` talks to the bank; the reader role sees no payments. Its SSH key and forced command belong in personal-infra, and its client, `kontor-pay`, in nix-config.
+
+Money moves only after two approvals by David (issue #7):
+
+- `propose-payment` records a proposal and contacts no bank. It shows the invoice, payee, IBAN, amount, reference, the account it comes from, and how often the archive shows that IBAN was paid before.
+- `approve-payment` is the first approval: the agent runs it after David approved the proposal in the thread, repeating the IBAN and amount he saw. The bank checks the payee before anything else, because the DK specification has no check without the order. Any result but a match drops the transfer (`payee_mismatch`). Kontor confirms nothing: it also drops a match the bank hands back for confirmation instead of asking for the pushTAN, because a bank that waives strong authentication executes on the confirmation alone. On a match the bank sends the pushTAN, the second approval, and Kontor waits up to 5 minutes for it, at the pace the bank's parameters ask for.
+- A proposal reaches the bank at most once: the database keeps what was proposed unchanged and lets the status only move forward, from `proposed` to `cancelled` or `submitted`, and from `submitted` to `executed`, `payee_mismatch`, `not_executed` or `outcome_unclear`. A payment that stays `submitted` belongs to a run that died. While a payment with the same IBAN, amount and reference is `proposed`, `submitted` or `outcome_unclear`, Kontor refuses to propose it again, because the bank may have executed it before the archive shows it; David checks his banking app instead.
+
+A payment run holds the bank lock and records its bank contact like a sync, and it stops syncs in the same cases: a refusal before the payee check, which may be the PIN, a login approval the bank asks for, or a request whose answer never arrived. It doesn't count as a sync in `kontor status`, and its run record names only the outcome, because the reader role can read it. The online transfer limit stays set at the bank. Kontor sends a transfer only when the bank's parameters say it asks for a TAN for transfers, but a bank may still waive the pushTAN for one it considers low-risk, and then the first approval alone moves the money; Kontor can't prevent that.
+
 ## Web page
 
-`apps/web` is a Next.js page for quick checks from a phone or laptop: balances, recent bookings, a search over bookings, and purchase hints that name the Amazon order or PayPal merchant to look up in the order mails. It reads the archive as `kontor_reader` and has no form or action that writes, so nothing on it can change anything at the bank.
+`apps/web` is a Next.js page for quick checks from a phone or laptop: balances, recent bookings, a search over bookings, and purchase hints that name the Amazon order or PayPal merchant to look up in the order mails. It reads the archive as `kontor_reader` and has no form or action that writes, so nothing on it can change anything at the bank, and it shows no payments.
 
 Only one GitHub account can sign in: the one whose numeric ID is `KONTOR_WEB_GITHUB_ACCOUNT_ID`. Sessions live only in an encrypted cookie, signed with the secret in `KONTOR_WEB_AUTH_SECRET_FILE`, so the page keeps no session table and a restart signs no one out; rotating that secret signs everyone out. Of Better Auth's endpoints, the page serves only GitHub's callback, because the others would let a signed-in browser change its user.
 

@@ -4,8 +4,9 @@ import { Result } from 'effect';
 // command line the agent asked for, and Kontor runs it only if it is one of
 // the read commands. No shell ever sees the line; Kontor splits it itself.
 
-// The commands an agent may run. Everything else, sync and login above all,
-// stays with David at a terminal and the timer on prod-1.
+// The commands the read-only agent door serves. Everything else, sync, login
+// and payments above all, stays with David at a terminal, the timer on
+// prod-1, and the payment door.
 export const doorCommands = [
   'status',
   'accounts',
@@ -14,8 +15,6 @@ export const doorCommands = [
   'totals',
   'help',
 ] as const;
-
-const allowed: ReadonlySet<string> = new Set(doorCommands);
 
 // Longer lines are not something an agent needs.
 const maxLength = 2000;
@@ -78,10 +77,21 @@ export const tokenize = (
   );
 };
 
+// The commands the payment door serves: proposing, showing, approving and
+// cancelling payments, and nothing that reads the archive.
+export const paymentDoorCommands = [
+  'propose-payment',
+  'payments',
+  'approve-payment',
+  'cancel-payment',
+  'help',
+] as const;
+
 // The arguments to run for an agent's command line, which may start with
-// the program name.
+// the program name, if the door serves its command.
 export const doorArguments = (
   line: string,
+  served: ReadonlyArray<string> = doorCommands,
 ): Result.Result<ReadonlyArray<string>, string> =>
   Result.flatMap(tokenize(line), (words) => {
     const args = words[0] === 'kontor' ? words.slice(1) : words;
@@ -89,9 +99,9 @@ export const doorArguments = (
     if (command === undefined || command === '--help' || command === '-h') {
       return Result.succeed(['help']);
     }
-    return allowed.has(command)
+    return served.includes(command)
       ? Result.succeed(args)
       : Result.fail(
-          `"${command}" is not available through the agent door; it serves: ${doorCommands.join(', ')}`,
+          `"${command}" is not available through this door; it serves: ${served.join(', ')}`,
         );
   });

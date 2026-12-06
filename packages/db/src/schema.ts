@@ -12,17 +12,19 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
 // The archive is append-only: a migration installs triggers that reject
-// UPDATE, DELETE and TRUNCATE on every table below except bank_connection,
-// and the sync role is granted only SELECT and INSERT on them. A fact the
+// UPDATE, DELETE and TRUNCATE on every table below except bank_connection
+// and payment, and the sync role is granted only SELECT and INSERT on them. A fact the
 // bank reports once stays as it was first recorded.
 
 export const statementFormat = pgEnum('statement_format', ['camt', 'mt940']);
 
-export const syncKind = pgEnum('sync_kind', ['sync', 'login']);
+// payment: `kontor approve-payment` sending a transfer David approved.
+export const syncKind = pgEnum('sync_kind', ['sync', 'login', 'payment']);
 
 // ok: every account was read. skipped: Kontor did not contact the bank
 // because a new approval is needed. approval_required: the bank asked for a
@@ -207,4 +209,64 @@ export const bankConnection = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
   (table) => [check('bank_connection_single_row', sql`${table.id} = 1`)],
+);
+
+// proposed: an agent proposed it and waits for David's approval; nothing
+// reached the bank. cancelled: dropped before that. submitted: David approved
+// it and Kontor is talking to the bank; a payment that stays submitted
+// belongs to a run that died, and may have executed. executed: the bank
+// accepted the transfer. payee_mismatch: verification of payee did not report
+// a match, so Kontor dropped the transfer. not_executed: David declined the
+// pushTAN, or the bank refused the transfer. outcome_unclear: the bank may
+// have executed it; check the account before proposing it again.
+export const paymentStatus = pgEnum('payment_status', [
+  'proposed',
+  'cancelled',
+  'submitted',
+  'executed',
+  'payee_mismatch',
+  'not_executed',
+  'outcome_unclear',
+]);
+
+// A payment an agent proposed. A migration keeps what was proposed as it was
+// and lets the status move only forward, from proposed to cancelled or
+// submitted, and from submitted to an outcome; nothing is ever deleted.
+export const payment = pgTable(
+  'payment',
+  {
+    id: uuid('id').primaryKey(),
+    proposedAt: timestamp('proposed_at', { withTimezone: true }).notNull(),
+    // Which invoice this pays, as the agent described it to David.
+    invoice: text('invoice').notNull(),
+    payeeName: text('payee_name').notNull(),
+    payeeIban: text('payee_iban').notNull(),
+    amountCents: cents('amount_cents').notNull(),
+    reference: text('reference').notNull(),
+    fromIban: text('from_iban').notNull(),
+    endToEndId: text('end_to_end_id').notNull().unique(),
+    // What the archive showed when the payment was proposed: how often the
+    // payee IBAN was paid before, and when last.
+    paidBeforeCount: integer('paid_before_count').notNull(),
+    lastPaidOn: date('last_paid_on', { mode: 'string' }),
+    status: paymentStatus('status').notNull(),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    // The run that talked to the bank, once it recorded how it ended.
+    syncRunId: uuid('sync_run_id').references(() => syncRun.id),
+    // The verification of payee result, as lib-fints reported it.
+    payeeCheck: jsonb('payee_check'),
+    message: text('message'),
+  },
+  (table) => [
+    index('payment_proposed_at_idx').on(table.proposedAt),
+    check('payment_amount_check', sql`${table.amountCents} > 0`),
+    // One open or unresolved payment per IBAN, amount and reference, so the
+    // same invoice is never proposed twice while one may still be paid.
+    uniqueIndex('payment_unresolved_key')
+      .on(table.payeeIban, table.amountCents, table.reference)
+      .where(
+        sql`${table.status} in ('proposed', 'submitted', 'outcome_unclear')`,
+      ),
+  ],
 );

@@ -97,9 +97,98 @@ describe('read-only role', () => {
     ).rejects.toThrow('permission denied');
   });
 
+  it('cannot see payments', async () => {
+    await expect(reader.query('select * from payment')).rejects.toThrow(
+      'permission denied',
+    );
+  });
+
   it('cannot see the bank connection state', async () => {
     await expect(reader.query('select * from bank_connection')).rejects.toThrow(
       'permission denied',
     );
+  });
+});
+
+describe('payments', () => {
+  const propose = async (id: string, endToEndId: string) => {
+    await sync.query(
+      `insert into payment (id, proposed_at, invoice, payee_name, payee_iban, amount_cents,
+         reference, from_iban, end_to_end_id, paid_before_count, status)
+       values ($1, now(), 'Rechnung 1', 'Stadtwerke Köln', 'DE02370501980001802057', 8999,
+         $2, 'DE02120300000000202051', $2, 0, 'proposed')`,
+      [id, endToEndId],
+    );
+  };
+  const paymentId = '00000000-0000-4000-8000-000000000101';
+  const otherId = '00000000-0000-4000-8000-000000000102';
+
+  beforeAll(async () => {
+    await propose(paymentId, 'KONTOR-GUARD-1');
+    await propose(otherId, 'KONTOR-GUARD-2');
+  }, timeoutMs);
+
+  it('keeps what was proposed, even from the owner', async () => {
+    await expect(
+      owner.query('update payment set amount_cents = 1 where id = $1', [
+        paymentId,
+      ]),
+    ).rejects.toThrow('cannot change');
+    await expect(
+      owner.query(
+        `update payment set payee_iban = 'DE89370400440532013000' where id = $1`,
+        [paymentId],
+      ),
+    ).rejects.toThrow('cannot change');
+  });
+
+  it('moves the status only forward', async () => {
+    await expect(
+      sync.query(`update payment set status = 'executed' where id = $1`, [
+        paymentId,
+      ]),
+    ).rejects.toThrow('cannot go from proposed to executed');
+    await sync.query(`update payment set status = 'submitted' where id = $1`, [
+      paymentId,
+    ]);
+    await expect(
+      sync.query(`update payment set status = 'proposed' where id = $1`, [
+        paymentId,
+      ]),
+    ).rejects.toThrow('cannot go from submitted to proposed');
+    await sync.query(
+      `update payment set status = 'payee_mismatch' where id = $1`,
+      [paymentId],
+    );
+    await expect(
+      sync.query(`update payment set status = 'submitted' where id = $1`, [
+        paymentId,
+      ]),
+    ).rejects.toThrow('cannot go from payee_mismatch to submitted');
+    await expect(
+      sync.query(`update payment set message = 'changed' where id = $1`, [
+        paymentId,
+      ]),
+    ).rejects.toThrow('finished payment cannot change');
+  });
+
+  it('never deletes a payment', async () => {
+    await expect(
+      owner.query('delete from payment where id = $1', [otherId]),
+    ).rejects.toThrow('append-only');
+    await expect(owner.query('truncate payment cascade')).rejects.toThrow(
+      'append-only',
+    );
+  });
+
+  it('keeps one unresolved payment per IBAN, amount and reference', async () => {
+    const duplicate = sync.query(
+      `insert into payment (id, proposed_at, invoice, payee_name, payee_iban, amount_cents,
+         reference, from_iban, end_to_end_id, paid_before_count, status)
+       values ($1, now(), 'Rechnung 1', 'Stadtwerke Köln', 'DE02370501980001802057', 8999,
+         'KONTOR-GUARD-2', 'DE02120300000000202051', 'KONTOR-GUARD-3', 0, 'proposed')`,
+      ['00000000-0000-4000-8000-000000000103'],
+    );
+    await expect(duplicate).rejects.toThrow('payment_unresolved_key');
   });
 });

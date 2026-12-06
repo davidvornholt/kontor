@@ -5,8 +5,8 @@ import { SettingsError } from './errors/settings';
 
 // What a Kontor process is told through its environment. Only the database
 // address is needed by every command; the bank settings are read, and their
-// files opened, only by the commands that talk to the bank (sync and login),
-// so a read command never sees the PIN.
+// files opened, only by the commands that talk to the bank (sync, login and
+// approve-payment), so a read command never sees the PIN.
 
 // The bank connection as configured. Secrets are paths to files, never values
 // in the environment, where `podman inspect` and /proc would show them.

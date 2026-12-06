@@ -3,22 +3,23 @@ import {
   type BankAccount,
   type BankingInformation,
   type ClientResponse,
+  type CreditTransfer,
   FinTSClient,
   FinTSConfig,
   type Statement,
   type UPD,
 } from '@davidvornholt/lib-fints';
+
 import { toFintsDate } from '@kontor/archive/dates';
 import { Effect, Redacted } from 'effect';
+import { attempt, call, errorText, statementCall } from './bank-calls';
 import type { BankCredentials } from './credentials';
-import {
-  BankSetupError,
-  type CallFailure,
-  callFailure,
-  StatementParseError,
-} from './errors/errors';
+import { BankSetupError } from './errors/errors';
 
-// Kontor's only door to lib-fints, in the fork build the README describes.
+export type { TransferResponse } from '@davidvornholt/lib-fints';
+
+// Kontor's only door to lib-fints, together with bank-calls.ts, in the fork
+// build the README describes.
 
 export const productVersion = '0.1';
 
@@ -49,72 +50,12 @@ export type FetchedStatements = {
   readonly statements: ReadonlyArray<Statement>;
 };
 
-// Long enough to say what went wrong, too short to carry a whole response.
-const maxErrorLength = 160;
-
 // FinTS answers from 9000 on refuse the request.
 const firstRejectionCode = 9000;
 
 // The TAN method's parameters say the bank needs the device's name
 // (TanMediaRequirement.Required, which lib-fints does not export).
 const tanMediaRequired = 2;
-
-const errorText = (value: unknown): string =>
-  (value instanceof Error ? value.message : String(value)).slice(
-    0,
-    maxErrorLength,
-  );
-
-// lib-fints reports a failed exchange with the bank (a network error, a
-// timeout, a failing HTTP status, an unreadable answer) and an answer it
-// could not process (statements that do not parse) as a response with
-// `success: false` and an `error`, instead of throwing, also when a later
-// message of the same dialog failed, such as the SEPA account details or the
-// dialog end. The error is thrown as its original error, which fails the
-// request like any other. Read as a reply, a failed response would pass for a
-// refusal or for an account without bookings.
-const unlessFailed = async <A extends ClientResponse>(
-  run: () => Promise<A>,
-): Promise<A> => {
-  const response = await run();
-  if (response.error !== undefined) {
-    throw response.error.cause ?? new Error(response.error.message);
-  }
-  return response;
-};
-
-const call = <A extends ClientResponse>(
-  label: string,
-  run: () => Promise<A>,
-): Effect.Effect<A, CallFailure> =>
-  Effect.tryPromise({
-    try: () => unlessFailed(run),
-    catch: (cause) =>
-      callFailure(`${label} failed: ${errorText(cause)}`, cause),
-  });
-
-// A statement response's error comes from lib-fints's statement parsers
-// when its cause is a CamtParsingError, or a SyntaxError from the MT940
-// tokenizer. Nothing else in a statement call fails with either, and both
-// come after the bank sent statements, so after it took the PIN. Any other
-// failure stays a CallFailure.
-const isStatementParseFailure = (cause: unknown): boolean =>
-  cause instanceof SyntaxError ||
-  (cause instanceof Error && cause.name === 'CamtParsingError');
-
-const statementCall = <A extends ClientResponse>(
-  label: string,
-  run: () => Promise<A>,
-): Effect.Effect<A, CallFailure | StatementParseError> =>
-  Effect.tryPromise({
-    try: () => unlessFailed(run),
-    catch: (cause) =>
-      isStatementParseFailure(cause)
-        ? new StatementParseError({
-            message: `${label}: the bank's statements could not be read: ${errorText(cause)}`,
-          })
-        : callFailure(`${label} failed: ${errorText(cause)}`, cause),
-  });
 
 const answersOf = (response: ClientResponse): ReadonlyArray<BankAnswer> =>
   response.bankAnswers.map(({ code, text }) => ({ code, text }));
@@ -248,6 +189,15 @@ const statementsFrom = (
 
 export type BankSession = ReturnType<typeof makeSession>;
 
+const vopRequiredFor = (params: unknown): boolean => {
+  const required =
+    typeof params === 'object' && params !== null
+      ? (params as { readonly vopRequiredTransactions?: unknown })
+          .vopRequiredTransactions
+      : undefined;
+  return Array.isArray(required) && required.includes('HKCCS');
+};
+
 const makeSession = (client: FinTSClient) => ({
   bankingInformation: (): StoredBankingInformation =>
     storable(client.config.bankingInformation),
@@ -324,6 +274,25 @@ const makeSession = (client: FinTSClient) => ({
       ),
     ).pipe(Effect.map((response) => statementsFrom(response, format)));
   },
+  // Whether the bank allows transfers from the account, checks the payee of
+  // every transfer (verification of payee for HKCCS) and asks for a TAN for
+  // it, as its parameters say; Kontor sends no transfer otherwise.
+  canTransferWithPayeeCheck: (account: BankAccount): boolean =>
+    client.canTransfer(account) &&
+    vopRequiredFor(client.config.getTransactionParameters('HKVPP')) &&
+    client.config.bankingInformation.bpd?.allowedTransactions.find(
+      (transaction) => transaction.transId === 'HKCCS',
+    )?.tanRequired === true,
+  // The transfer steps, each returning lib-fints's response as it is: the
+  // payment path reads the payee check and the outcome from it.
+  transfer: (account: BankAccount, transfer: CreditTransfer) =>
+    call('Transfer', () => client.transfer(account, transfer)),
+  continueTransfer: (reference: string) =>
+    call('Transfer approval status request', () =>
+      client.transferWithTan(reference),
+    ),
+  cancelTransfer: (transferId: string) =>
+    attempt('Transfer cancellation', () => client.cancelTransfer(transferId)),
   continueStatements: (account: BankAccount, reference: string) => {
     const format = statementFormat(client, account);
     return statementCall('Statement approval status request', () =>

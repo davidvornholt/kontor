@@ -50,13 +50,21 @@ const decodedReplyErrors = [
   'Bank still announces more data (code 3040) after',
 ];
 
+// The transfer steps throw lib-fints's BankCommunicationError, with the
+// connection's error as its cause.
+const connectionError = (cause: Error): Error =>
+  cause.name === 'BankCommunicationError' && cause.cause instanceof Error
+    ? cause.cause
+    : cause;
+
 // Any other failure may come after the bank received the request, without
 // Kontor learning what the bank made of it.
 export const callFailure = (message: string, cause: unknown): CallFailure => {
   if (!(cause instanceof Error)) {
     return new BankCallError({ message });
   }
-  if ('code' in cause && notSentCodes.has(cause.code)) {
+  const connection = connectionError(cause);
+  if ('code' in connection && notSentCodes.has(connection.code)) {
     return new BankUnreachableError({ message });
   }
   if (decodedReplyErrors.some((start) => cause.message.startsWith(start))) {
@@ -75,5 +83,13 @@ export class StatementParseError extends Schema.TaggedError<StatementParseError>
 // until David says so, because three wrong PINs lock online banking.
 export class LoginRefusedError extends Schema.TaggedError<LoginRefusedError>()(
   'LoginRefusedError',
+  { message: Schema.String },
+) {}
+
+// A payment that cannot be proposed, approved or cancelled as asked, such as
+// an approval whose IBAN or amount differs from the proposal. Nothing reached
+// the bank.
+export class PaymentError extends Schema.TaggedError<PaymentError>()(
+  'PaymentError',
   { message: Schema.String },
 ) {}

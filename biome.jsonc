@@ -32,7 +32,11 @@
       // CLI entrypoint and commands: set the exit code, write stdout and
       // stderr, and wait for signals through node:process. App code otherwise
       // must not import Node built-ins.
-      "includes": ["apps/cli/src/app/cli.ts", "apps/cli/src/app/commands.ts"],
+      "includes": [
+        "apps/cli/src/app/cli.ts",
+        "apps/cli/src/app/commands.ts",
+        "apps/cli/src/app/payment-commands.ts"
+      ],
       "linter": {
         "rules": {
           "correctness": {

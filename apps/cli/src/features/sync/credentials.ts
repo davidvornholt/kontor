@@ -3,8 +3,9 @@ import type { BankSettings } from '../../shared/settings';
 import { BankSetupError } from './errors/errors';
 
 // The bank login, read from the files the bank settings name. This is the
-// only place Kontor reads the PIN, and it does so only for `kontor sync` and
-// `kontor login`, right before contacting the bank.
+// only place Kontor reads the PIN, and it does so only for `kontor sync`,
+// `kontor login` and `kontor approve-payment`, right before contacting the
+// bank.
 
 const lineBreak = /\r?\n/u;
 
