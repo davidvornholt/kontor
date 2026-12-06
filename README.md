@@ -36,7 +36,7 @@ The agent skill is in `apps/cli/skills/kontor`. Don't install it globally: Konto
 
 Agents propose payments through a door of their own, so the agent door stays read-only. Its forced command is `kontor payment-door`, which serves only `propose-payment`, `payments`, `approve-payment` and `cancel-payment`. It runs as `kontor_sync` with the bank secrets, like `kontor-login`, because `approve-payment` talks to the bank; the reader role sees no payments. Its SSH key and forced command belong in personal-infra, and its client, `kontor-pay`, in nix-config.
 
-Money moves only after two approvals by David (issue #7):
+Money moves only after David approves, usually twice (issue #7):
 
 - `propose-payment` records a proposal and contacts no bank. It shows the invoice, payee, IBAN, amount, reference, the account it comes from, and how often the archive shows that IBAN was paid before.
 - `approve-payment` is the first approval: the agent runs it after David approved the proposal in the thread, repeating the IBAN and amount he saw. The bank checks the payee before anything else, because the DK specification has no check without the order. Any result but a match drops the transfer (`payee_mismatch`). Kontor confirms nothing: it also drops a match the bank hands back for confirmation instead of asking for the pushTAN, because a bank that waives strong authentication executes on the confirmation alone. On a match the bank sends the pushTAN, the second approval, and Kontor waits up to 5 minutes for it, at the pace the bank's parameters ask for.
