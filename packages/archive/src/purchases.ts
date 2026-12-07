@@ -86,21 +86,29 @@ export const listAmazonPurchases = Effect.fn('listAmazonPurchases')(function* (
   const sql = yield* SqlClient;
   const isAmazon = sql`concat_ws(' ', t.counterparty_name, t.remittance) ilike '%amazon%'`;
   const orderNumber = sql`substring(t.remittance from ${amazonOrderPattern})`;
+  // The order number is extracted once per Amazon booking in `amazon`, so
+  // PostgreSQL can match the orders booked in the window with a hash join.
+  // Written as an IN over the extraction, it ran the regular expression for
+  // every pair of Amazon bookings, which took 0.6 s for a year of them.
   const orders = upTo(
     yield* sql<OrderRow>`
-    select ${orderNumber} as order_number, t.currency,
+    with amazon as (
+      select t.booking_date, t.currency, t.amount_cents,
+        ${orderNumber} as order_number
+      from bank_transaction t
+      where ${isAmazon}
+    )
+    select t.order_number, t.currency,
       min(t.booking_date)::text as first_booking,
       max(t.booking_date)::text as last_booking,
       count(*)::int as count,
       coalesce(sum(t.amount_cents) filter (where t.amount_cents < 0), 0)::text as charged_cents,
       coalesce(sum(t.amount_cents) filter (where t.amount_cents > 0), 0)::text as refunded_cents,
       sum(t.amount_cents)::text as net_cents
-    from bank_transaction t
-    where ${isAmazon} and ${orderNumber} in (
-      select substring(w.remittance from ${amazonOrderPattern})
-      from bank_transaction w
-      where concat_ws(' ', w.counterparty_name, w.remittance) ilike '%amazon%'
-        and ${bookedIn(sql, 'w', window)}
+    from amazon t
+    where t.order_number in (
+      select w.order_number from amazon w
+      where ${bookedIn(sql, 'w', window)}
     )
     group by 1, 2
     order by max(t.booking_date) desc, 1
