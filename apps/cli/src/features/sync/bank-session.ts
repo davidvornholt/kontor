@@ -135,6 +135,25 @@ const withLogin = (
         },
 });
 
+// lib-fints before 1.6 knew no parameters for the payee check (HIVPPS) and
+// stored HKVPP without them, and a bank sends its parameters again only when
+// their version changes. Kontor sends no transfer without them, so parameters
+// stored by such a version go back to version 0, which makes the next dialog
+// fetch them again; the sync stores what it fetched.
+const refetchingPayeeCheckParameters = (
+  information: BankingInformation,
+): BankingInformation => {
+  const { bpd } = information;
+  const payeeCheck = bpd?.allowedTransactions.find(
+    (transaction) => transaction.transId === 'HKVPP',
+  );
+  return bpd === undefined ||
+    payeeCheck === undefined ||
+    payeeCheck.params !== undefined
+    ? information
+    : { ...information, bpd: { ...bpd, version: 0 } };
+};
+
 const newConfig = (
   credentials: BankCredentials,
   stored: StoredConnection | undefined,
@@ -159,7 +178,9 @@ const newConfig = (
       : FinTSConfig.fromBankingInformation(
           credentials.productId,
           productVersion,
-          withLogin(reusable.bankingInformation, credentials.login),
+          refetchingPayeeCheckParameters(
+            withLogin(reusable.bankingInformation, credentials.login),
+          ),
           credentials.login,
           pin,
           reusable.tanMethodId,
