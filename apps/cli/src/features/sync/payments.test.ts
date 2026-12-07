@@ -158,6 +158,34 @@ describe('approving a payment', () => {
   });
 });
 
+describe('bank parameters stored before lib-fints knew the payee check', () => {
+  it('refuses the transfer until the next sync fetches the parameters again', async () => {
+    // What lib-fints 1.5 stored: HKVPP allowed, but without its parameters,
+    // under the bank's current parameter version.
+    await harness.run(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient;
+        yield* sql`
+          update bank_connection set banking_information = jsonb_set(
+            banking_information, '{bpd,allowedTransactions}',
+            (select jsonb_agg(case when transaction->>'transId' = 'HKVPP'
+                then transaction - 'params' else transaction end)
+             from jsonb_array_elements(
+               banking_information->'bpd'->'allowedTransactions') transaction))`;
+      }),
+      'owner',
+    );
+    const payment = await propose();
+    expect(await failure(approve(payment))).toContain(
+      'do not allow transfers with a payee check',
+    );
+    const report = await harness.run(runSync());
+    expect(report.outcome).toBe('ok');
+    const { result } = await approve(payment);
+    expect(result).toMatchObject({ status: 'executed' });
+  });
+});
+
 describe('a payee check that does not match', () => {
   it.each([
     ['a close match', 'Stadtwerk Köln', 'closeMatch'],
