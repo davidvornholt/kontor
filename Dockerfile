@@ -15,6 +15,7 @@ COPY package.json bun.lock ./
 COPY apps/cli/package.json ./apps/cli/package.json
 COPY apps/web/package.json ./apps/web/package.json
 COPY packages/a11y-testing/package.json ./packages/a11y-testing/package.json
+COPY packages/browser-testing/package.json ./packages/browser-testing/package.json
 COPY packages/archive/package.json ./packages/archive/package.json
 COPY packages/db/package.json ./packages/db/package.json
 COPY packages/typescript-config/package.json ./packages/typescript-config/package.json
@@ -29,6 +30,7 @@ COPY package.json bun.lock ./
 COPY apps/cli/package.json ./apps/cli/package.json
 COPY apps/web/package.json ./apps/web/package.json
 COPY packages/a11y-testing/package.json ./packages/a11y-testing/package.json
+COPY packages/browser-testing/package.json ./packages/browser-testing/package.json
 COPY packages/archive/package.json ./packages/archive/package.json
 COPY packages/db/package.json ./packages/db/package.json
 COPY packages/typescript-config/package.json ./packages/typescript-config/package.json

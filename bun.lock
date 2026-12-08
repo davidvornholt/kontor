@@ -6,7 +6,7 @@
       "name": "app",
       "devDependencies": {
         "@biomejs/biome": "2.5.15",
-        "@davidvornholt/standards": "0.48.2",
+        "@davidvornholt/standards": "0.51.0",
         "turbo": "^2.11.13",
         "typescript": "7.0.2",
       },
@@ -68,9 +68,7 @@
         "a11y-playwright": "./src/a11y-playwright.ts",
       },
       "dependencies": {
-        "@axe-core/playwright": "^4.14.0",
-        "@playwright/test": "1.65.0",
-        "playwright-core": "1.65.0",
+        "@davidvornholt/browser-testing": "workspace:*",
       },
       "devDependencies": {
         "@davidvornholt/typescript-config": "workspace:*",
@@ -89,6 +87,23 @@
         "@davidvornholt/typescript-config": "workspace:*",
         "@effect/sql-pg": "^4.1.7",
         "@types/bun": "^1.4.4",
+        "typescript": "7.0.2",
+      },
+    },
+    "packages/browser-testing": {
+      "name": "@davidvornholt/browser-testing",
+      "version": "0.0.0",
+      "bin": {
+        "isolated-playwright": "./src/isolated-playwright.ts",
+      },
+      "dependencies": {
+        "@axe-core/playwright": "^4.14.0",
+        "@playwright/test": "1.65.0",
+        "playwright-core": "1.65.0",
+      },
+      "devDependencies": {
+        "@davidvornholt/typescript-config": "workspace:*",
+        "@types/bun": "^1.4.3",
         "typescript": "7.0.2",
       },
     },
@@ -167,9 +182,11 @@
 
     "@davidvornholt/a11y-testing": ["@davidvornholt/a11y-testing@workspace:packages/a11y-testing"],
 
+    "@davidvornholt/browser-testing": ["@davidvornholt/browser-testing@workspace:packages/browser-testing"],
+
     "@davidvornholt/lib-fints": ["@davidvornholt/lib-fints@1.6.5", "", { "dependencies": { "fast-xml-parser": "^5.8.0" } }, "sha512-n6nBlw7KG1dPwPj1SYGbOv7i6OB2Ote1wnF8iapPKk/br6WWohgekt9xOWAV7OdI3Zw9xt26TOzpKo+AAVTDTw=="],
 
-    "@davidvornholt/standards": ["@davidvornholt/standards@0.48.2", "", { "dependencies": { "yaml": "^2.9.1" }, "bin": { "standards": "src/cli.ts" } }, "sha512-jadlBvD0qka23oQ68e7ujbK97DqfzLVzF9rpqLMmkeW9cXRtFayGvZsIhmj+J6ZMs0aUBT3Vpui6IiuBF9QvFw=="],
+    "@davidvornholt/standards": ["@davidvornholt/standards@0.51.0", "", { "dependencies": { "yaml": "^2.9.1" }, "bin": { "standards": "src/cli.ts" } }, "sha512-K5BDYhCjJG8Z16TJxHsDXDHEsL8RQN6J1fj4/p3lKOw5Lx81dLIHi0ZqSK4IwkuMOkixu+QRyT6HAL3yA+RWXg=="],
 
     "@davidvornholt/typescript-config": ["@davidvornholt/typescript-config@workspace:packages/typescript-config"],
 

@@ -240,7 +240,7 @@
     {
       // Playwright specs: @playwright/test exports only `test` (no `it`
       // alias), so the repo-wide `it` preference cannot apply here.
-      "includes": ["**/a11y/*.a11y.ts"],
+      "includes": ["**/browser/*.browser.ts", "**/a11y/*.a11y.ts"],
       "linter": {
         "rules": {
           "nursery": {
@@ -289,6 +289,7 @@
         "**/*.test.ts",
         "**/*.test.tsx",
         "**/*.integration.ts",
+        "**/browser/**",
         "**/a11y/**"
       ],
       "linter": {
@@ -302,7 +303,7 @@
     {
       // Browser tests drive one page, where each step depends on the state
       // the previous one left: key presses, navigation, and polling.
-      "includes": ["**/a11y/**"],
+      "includes": ["**/browser/**", "**/a11y/**"],
       "linter": {
         "rules": {
           "performance": {
@@ -329,6 +330,7 @@
       "includes": [
         "scripts/**",
         "packages/a11y-testing/**",
+        "packages/browser-testing/**",
         "packages/standards-cli/**"
       ],
       "linter": {
@@ -376,6 +378,8 @@
       // CLI output is the user interface; these modules do not read process
       // environment variables directly.
       "includes": [
+        "packages/standards-cli/src/bun-command.ts",
+        "packages/standards-cli/src/creds-example.ts",
         "packages/standards-cli/src/dev-env.ts",
         "packages/standards-cli/src/dev-env-brokered-refresh.ts",
         "packages/standards-cli/src/screenshots-commands.ts",
@@ -410,6 +414,7 @@
         "packages/standards-cli/src/dev-env-dotenv.test.ts",
         "packages/standards-cli/src/dev-env-layers.test.ts",
         "packages/standards-cli/src/dev-env.test.ts",
+        "packages/standards-cli/src/github-actions-policy.test.ts",
         "packages/standards-cli/src/github-diff.test.ts",
         "packages/standards-cli/src/github-settings.test.ts",
         "packages/standards-cli/src/sops-secret-action-test-support.ts",
@@ -441,9 +446,13 @@
       }
     },
     {
-      // Designated environment boundary: the Playwright config factory reads
-      // deployment configuration once and hands typed values to callers.
-      "includes": ["packages/a11y-testing/src/playwright-config.ts"],
+      // Designated environment boundaries: the Playwright config factory reads
+      // whether it runs in CI, and the fresh-database server reads the
+      // database it creates from and passes the environment to the server.
+      "includes": [
+        "packages/browser-testing/src/playwright-config.ts",
+        "packages/browser-testing/src/fresh-database.ts"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -484,7 +493,7 @@
     },
     {
       // The structure gate requires a playwright.config.* beside every
-      // browser a11y suite, and Playwright loads that config through a
+      // browser suite, and Playwright loads that config through a
       // default export — every consumer with a browser app hits this.
       "includes": ["**/playwright.config.ts"],
       "linter": {
