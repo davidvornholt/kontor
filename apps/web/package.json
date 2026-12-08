@@ -12,14 +12,14 @@
     "test:a11y": "playwright test"
   },
   "dependencies": {
-    "@effect/sql-pg": "^4.1.7",
+    "@effect/sql-pg": "^4.2.0",
     "@fontsource-variable/recursive": "5.3.0",
     "@kontor/archive": "workspace:*",
     "@kontor/db": "workspace:*",
     "better-auth": "^1.7.29",
     "effect": "^4.2.0",
-    "lucide-react": "^1.85.0",
-    "next": "16.4.6",
+    "lucide-react": "^1.87.0",
+    "next": "16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1"
