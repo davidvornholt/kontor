@@ -52,7 +52,7 @@ Only one GitHub account can sign in: the one whose numeric ID is `KONTOR_WEB_GIT
 
 The container runs it with `kontor-web` (Next.js's standalone server under Bun) and needs `DATABASE_URL` for the reader, `KONTOR_WEB_URL`, `KONTOR_WEB_GITHUB_CLIENT_ID`, `KONTOR_WEB_GITHUB_CLIENT_SECRET_FILE`, `KONTOR_WEB_AUTH_SECRET_FILE` and `KONTOR_WEB_GITHUB_ACCOUNT_ID`, plus `PORT` and `HOSTNAME` for where it listens.
 
-To look at the page without GitHub, build it and run `bun a11y/server.ts` in `apps/web`: it serves a seeded synthetic archive on 127.0.0.1:3185 and leaves a signed-in browser session in `test-results/a11y-session.json` for Playwright.
+To look at the page without GitHub, build it and run `bun browser/serve.ts` in `apps/web`: it serves a seeded synthetic archive on 127.0.0.1:3185 and leaves a signed-in browser session in `test-results/browser-session.json` for Playwright.
 
 ## Development
 
