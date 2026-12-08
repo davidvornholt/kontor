@@ -9,7 +9,7 @@
     "start": "next start",
     "check-types": "next typegen && tsc --noEmit",
     "test": "bun test",
-    "test:a11y": "playwright test"
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@effect/sql-pg": "^4.2.0",
@@ -26,7 +26,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
-    "@davidvornholt/a11y-testing": "workspace:*",
+    "@davidvornholt/browser-testing": "workspace:*",
     "@davidvornholt/typescript-config": "workspace:*",
     "@playwright/test": "1.65.0",
     "@tailwindcss/postcss": "^4.3.5",

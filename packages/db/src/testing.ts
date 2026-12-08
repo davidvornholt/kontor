@@ -71,23 +71,31 @@ const ensureArchiveRoles = async (
     $$`);
 };
 
+/**
+ * Readies a new, empty database on a test server: creates the cluster's
+ * archive roles if they are missing, then migrates the database.
+ */
+export const prepareTestDatabase = async (url: string): Promise<void> => {
+  const pool = createPool(url);
+  try {
+    await ensureArchiveRoles(pool);
+    await Effect.runPromise(migrateDatabase(pool));
+  } finally {
+    await pool.end();
+  }
+};
+
 export const createTestDatabase = async (
   prefix: string,
 ): Promise<TestDatabase> => {
   const adminUrl = testDatabaseUrl();
   const admin = createPool(adminUrl);
   const name = `${prefix}_${crypto.randomUUID().replaceAll('-', '')}`;
-  await ensureArchiveRoles(admin);
   await admin.query(`create database "${name}"`);
   const target = new URL(adminUrl);
   target.pathname = `/${name}`;
   const url = target.toString();
-  const pool = createPool(url);
-  try {
-    await Effect.runPromise(migrateDatabase(pool));
-  } finally {
-    await pool.end();
-  }
+  await prepareTestDatabase(url);
   return {
     url,
     drop: async () => {
