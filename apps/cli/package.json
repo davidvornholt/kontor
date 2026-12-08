@@ -11,7 +11,7 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@effect/sql-pg": "^4.1.7",
+    "@effect/sql-pg": "^4.2.0",
     "@kontor/archive": "workspace:*",
     "@kontor/db": "workspace:*",
     "effect": "^4.2.0",
