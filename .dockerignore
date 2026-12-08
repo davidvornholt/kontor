@@ -15,7 +15,7 @@ apps/cli/skills
 **/.next
 **/test-results
 **/playwright-report
-apps/web/a11y
+apps/web/browser
 apps/web/playwright.config.ts
 apps/web/src/testing
 packages/archive/src/testing

@@ -48,7 +48,7 @@
       },
       "devDependencies": {
         "@axe-core/playwright": "^4.14.0",
-        "@davidvornholt/a11y-testing": "workspace:*",
+        "@davidvornholt/browser-testing": "workspace:*",
         "@davidvornholt/typescript-config": "workspace:*",
         "@playwright/test": "1.65.0",
         "@tailwindcss/postcss": "^4.3.5",

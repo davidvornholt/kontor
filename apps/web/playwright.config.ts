@@ -1,17 +1,13 @@
-import { createA11yPlaywrightConfig } from '@davidvornholt/a11y-testing/playwright-config';
-import { fixture } from './a11y/fixture';
+import { createBrowserTestConfig } from '@davidvornholt/browser-testing/playwright-config';
+import { fixture } from './browser/fixture';
 
-const config = createA11yPlaywrightConfig({
+const config = createBrowserTestConfig({
   baseUrl: fixture.baseUrl,
-  webServerCommand: 'bun a11y/server.ts',
+  webServerCommand: 'bun browser/serve.ts',
 });
 
 export default {
   ...config,
   use: { ...config.use, storageState: fixture.sessionFile },
-  webServer: {
-    ...config.webServer,
-    url: `${fixture.baseUrl}/api/healthz`,
-    gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 10_000 },
-  },
+  webServer: { ...config.webServer, url: `${fixture.baseUrl}/api/healthz` },
 };

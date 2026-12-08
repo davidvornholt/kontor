@@ -1,4 +1,4 @@
-import { scanWcag22AaViolations } from '@davidvornholt/a11y-testing/axe';
+import { scanWcag22AaViolations } from '@davidvornholt/browser-testing/axe';
 import type * as playwright from '@playwright/test';
 import { test as base, expect } from '@playwright/test';
 
