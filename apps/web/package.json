@@ -17,7 +17,7 @@
     "@kontor/archive": "workspace:*",
     "@kontor/db": "workspace:*",
     "better-auth": "^1.7.29",
-    "effect": "^4.2.0",
+    "effect": "^4.2.1",
     "lucide-react": "^1.87.0",
     "next": "16.5.0",
     "react": "^19.3.1",
