@@ -27,7 +27,6 @@ afterAll(async () => {
   await harness?.close();
 }, timeoutMs);
 
-// The JSON a read command returned, in the shape the test expects.
 const door = async <A>(line: string): Promise<A> => {
   const outcome = await harness.run(runDoor(line), 'kontor_reader');
   if (outcome._tag !== 'Json') {

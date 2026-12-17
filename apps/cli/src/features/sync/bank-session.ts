@@ -24,9 +24,6 @@ import { BankSetupError } from './errors/errors';
 
 export type { TransferResponse } from '@davidvornholt/lib-fints';
 
-// Kontor's only door to lib-fints, together with bank-calls.ts, in the fork
-// build the README describes.
-
 export const productVersion = '0.1';
 
 // lib-fints does not export this type from its entry point.
@@ -140,7 +137,6 @@ const newConfig = (
   stored: StoredConnection | undefined,
 ): FinTSConfig => {
   const pin = Redacted.value(credentials.pin);
-  // Parameters stored for another bank (a changed bank code) are not reused.
   const reusable =
     stored?.bankingInformation.bpd !== undefined &&
     stored.bankingInformation.bpd.bankId === credentials.bankCode

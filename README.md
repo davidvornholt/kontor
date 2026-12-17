@@ -33,7 +33,7 @@ The agent skill is in `apps/cli/skills/kontor`. Don't install it globally: Konto
 
 Agents propose payments through a door of their own, so the agent door stays read-only. Its forced command is `kontor payment-door`, which serves only `propose-payment`, `payments`, `approve-payment` and `cancel-payment`. It runs as `kontor_sync` with the bank secrets, like `kontor-login`, because `approve-payment` talks to the bank; the reader role sees no payments. Its SSH key and forced command belong in personal-infra, and its client, `kontor-pay`, in nix-config.
 
-Money moves only after David approves, usually twice (issue #7):
+Money moves only after David approves, usually twice.
 
 - `propose-payment` records a proposal and contacts no bank. It shows the invoice, payee, IBAN, amount, reference, the account it comes from, and how often the archive shows that IBAN was paid before.
 - `approve-payment` is the first approval: the agent runs it after David approved the proposal in the thread, repeating the IBAN and amount he saw. The bank checks the payee before anything else, because the DK specification has no check without the order. Any result but a match drops the transfer (`payee_mismatch`), or ends as `outcome_unclear` when lib-fints can't confirm that the bank won't execute it, such as when the answer to the dialog end is lost. Kontor confirms nothing: it also drops a match the bank hands back for confirmation instead of asking for the pushTAN, because a bank that waives strong authentication executes on the confirmation alone. On a match the bank sends the pushTAN, the second approval, and Kontor waits up to 5 minutes for it, at the pace the bank's parameters ask for.
@@ -54,9 +54,9 @@ To look at the page without GitHub, build it and run `bun browser/serve.ts` in `
 ## Development
 
 ```sh
-just dev-db-start
 just dev-env-generate
-bun run check
+just dev-db-start
+bun --env-file=packages/db/.env.local run check
 ```
 
 Tests run against a simulated bank (`apps/cli/src/testing/bank-simulator`), never the real one. It covers accounts and balances, CAMT and MT940, 3040 paging, the decoupled pushTAN flow with its expiry, a TAN request mid-sync, a wrong PIN, and SEPA transfers with verification of payee: a match asks for the pushTAN at once, while a close match, no match or a check that wasn't possible comes back without a TAN and executes only after HKVPA. It enforces an online transfer limit and books executed transfers, so the next sync sees them. It encodes its answers with lib-fints's own codec, so it tests how Kontor handles a bank's behaviour, not whether lib-fints speaks a real Sparkasse's dialect. The first login against the real bank is that test.
