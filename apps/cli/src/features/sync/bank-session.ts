@@ -24,9 +24,6 @@ import { BankSetupError } from './errors/errors';
 
 export type { TransferResponse } from '@davidvornholt/lib-fints';
 
-// Kontor's only door to lib-fints, together with bank-calls.ts, in the fork
-// build the README describes.
-
 export const productVersion = '0.1';
 
 // lib-fints does not export this type from its entry point.
@@ -135,31 +132,11 @@ const withLogin = (
         },
 });
 
-// lib-fints before 1.6 knew no parameters for the payee check (HIVPPS) and
-// stored HKVPP without them, and a bank sends its parameters again only when
-// their version changes. Kontor sends no transfer without them, so parameters
-// stored by such a version go back to version 0, which makes the next dialog
-// fetch them again; the sync stores what it fetched.
-const refetchingPayeeCheckParameters = (
-  information: BankingInformation,
-): BankingInformation => {
-  const { bpd } = information;
-  const payeeCheck = bpd?.allowedTransactions.find(
-    (transaction) => transaction.transId === 'HKVPP',
-  );
-  return bpd === undefined ||
-    payeeCheck === undefined ||
-    payeeCheck.params !== undefined
-    ? information
-    : { ...information, bpd: { ...bpd, version: 0 } };
-};
-
 const newConfig = (
   credentials: BankCredentials,
   stored: StoredConnection | undefined,
 ): FinTSConfig => {
   const pin = Redacted.value(credentials.pin);
-  // Parameters stored for another bank (a changed bank code) are not reused.
   const reusable =
     stored?.bankingInformation.bpd !== undefined &&
     stored.bankingInformation.bpd.bankId === credentials.bankCode
@@ -178,9 +155,7 @@ const newConfig = (
       : FinTSConfig.fromBankingInformation(
           credentials.productId,
           productVersion,
-          refetchingPayeeCheckParameters(
-            withLogin(reusable.bankingInformation, credentials.login),
-          ),
+          withLogin(reusable.bankingInformation, credentials.login),
           credentials.login,
           pin,
           reusable.tanMethodId,

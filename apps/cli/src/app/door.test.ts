@@ -27,7 +27,6 @@ afterAll(async () => {
   await harness?.close();
 }, timeoutMs);
 
-// The JSON a read command returned, in the shape the test expects.
 const door = async <A>(line: string): Promise<A> => {
   const outcome = await harness.run(runDoor(line), 'kontor_reader');
   if (outcome._tag !== 'Json') {
@@ -79,7 +78,7 @@ type Totals = { readonly totals: ReadonlyArray<Total> };
 
 describe('what the agent door reads', () => {
   it(
-    'answers status with Contract 6',
+    'answers status',
     async () => {
       // The login's fetch counts as the last sync.
       const status = await door<Status>('kontor status --json');
