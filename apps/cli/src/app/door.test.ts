@@ -79,7 +79,7 @@ type Totals = { readonly totals: ReadonlyArray<Total> };
 
 describe('what the agent door reads', () => {
   it(
-    'answers status with Contract 6',
+    'answers status',
     async () => {
       // The login's fetch counts as the last sync.
       const status = await door<Status>('kontor status --json');
