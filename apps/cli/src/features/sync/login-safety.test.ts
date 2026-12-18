@@ -35,15 +35,42 @@ const refusedLogin = async (options: LoginOptions) => {
 };
 
 describe('logins that do not go through', () => {
-  // The first dialog asks for the SEPA account details after the login.
+  // The first dialog asks for the SEPA account details after the login. They
+  // only add to the accounts the bank's user parameters already list, so
+  // lib-fints lets a dialog go on without them, as it must for banks that
+  // refuse them in the first synchronisation. It does not do so while it
+  // waits for an approval, so the bank answers again before that starts. The
+  // login runs on a bank and a database of its own, because the tests below
+  // start without a login.
   it(
-    'fails a first login whose SEPA account details get no answer',
+    'logs in when the SEPA account details get no answer in the first dialog',
     async () => {
-      harness.bank.controls.failMessagesWith('HKSPA');
-      const report = await harness.run(runLogin(testLogin().options));
-      harness.bank.controls.failMessagesWith(undefined);
-      expect(report.outcome).toBe('error');
-      expect(report.message).toContain('Dialog initialisation failed');
+      const own = await startHarness('kontor_login_sepa');
+      try {
+        own.bank.controls.failMessagesWith('HKSPA');
+        const { options, said } = testLogin();
+        const report = await own.run(
+          runLogin({
+            ...options,
+            say: (line) =>
+              options.say(line).pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    if (line.startsWith('Approve the request')) {
+                      own.bank.controls.failMessagesWith(undefined);
+                    }
+                  }),
+                ),
+              ),
+          }),
+        );
+        expect(report.outcome).toBe('ok');
+        expect(said).toContain(
+          'Approve the request in your S-pushTAN app; Kontor is waiting.',
+        );
+      } finally {
+        await own.close();
+      }
     },
     timeoutMs,
   );
