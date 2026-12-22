@@ -1,14 +1,11 @@
 import { isIsoDate } from '@kontor/archive/dates';
 import { normalizeIban, type TransactionFilter } from '@kontor/archive/filter';
 import { parseAmount } from '@kontor/archive/money';
+import type { SearchParams } from '@/shared/search-params';
 
 // The booking search as the page's form sends it, in the query string, so a
 // search can be bookmarked and the back button works. Values the form
 // cannot have sent are named in `problems` and leave the filter untouched.
-
-export type SearchParams = Readonly<
-  Record<string, string | ReadonlyArray<string> | undefined>
->;
 
 export type BookingSearch = {
   // What the form shows again, as typed.

@@ -1,6 +1,6 @@
 import { addDays } from '@kontor/archive/dates';
 import type { PurchaseWindow } from '@kontor/archive/purchases';
-import type { SearchParams } from '../bookings/search';
+import type { SearchParams } from '@/shared/search-params';
 
 // How far back the purchases page looks, chosen by a link.
 export const windows = [
