@@ -5,12 +5,13 @@ import {
 } from '@kontor/archive/queries';
 import { readArchive } from '@/shared/archive';
 import { requireSession } from '@/shared/auth/session';
+import type { SearchParams } from '@/shared/search-params';
 import { Amount } from '@/shared/ui/amount';
 import { bookingLine } from '@/shared/ui/booking-line';
 import { BookingList } from '@/shared/ui/booking-list';
 import { EmptyLine, Statement } from '@/shared/ui/statement';
 import { BookingSearchForm } from './booking-search-form';
-import { parseBookingSearch, type SearchParams } from './search';
+import { parseBookingSearch } from './search';
 
 const pageSize = 100;
 

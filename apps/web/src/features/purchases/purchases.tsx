@@ -9,10 +9,10 @@ import type { ReactNode } from 'react';
 import { readArchive } from '@/shared/archive';
 import { requireSession } from '@/shared/auth/session';
 import { formatDay } from '@/shared/format';
+import type { SearchParams } from '@/shared/search-params';
 import { Amount } from '@/shared/ui/amount';
 import { BookingList } from '@/shared/ui/booking-list';
 import { EmptyLine, Statement } from '@/shared/ui/statement';
-import type { SearchParams } from '../bookings/search';
 import { MoreInSearch } from './more-in-search';
 import { purchaseWindow, windowDays, windows } from './window';
 
