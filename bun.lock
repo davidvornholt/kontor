@@ -6,7 +6,6 @@
       "name": "app",
       "devDependencies": {
         "@biomejs/biome": "2.5.15",
-        "@davidvornholt/standards": "0.53.1",
         "turbo": "^2.11.17",
         "typescript": "7.0.2",
       },
@@ -58,21 +57,6 @@
         "@types/react-dom": "^19.3.0",
         "babel-plugin-react-compiler": "^1.0.0",
         "tailwindcss": "^4.3.5",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/a11y-testing": {
-      "name": "@davidvornholt/a11y-testing",
-      "version": "0.0.0",
-      "bin": {
-        "a11y-playwright": "./src/a11y-playwright.ts",
-      },
-      "dependencies": {
-        "@davidvornholt/browser-testing": "workspace:*",
-      },
-      "devDependencies": {
-        "@davidvornholt/typescript-config": "workspace:*",
-        "@types/bun": "^1.4.3",
         "typescript": "7.0.2",
       },
     },
@@ -180,13 +164,9 @@
 
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.5.15", "", { "os": "win32", "cpu": "x64" }, "sha512-yAzh4UqEImV6Hcy0zjUqNfJAsUhoD64FBQCdTG8Md/Z2wQeVP/ZmJ3XRYAs1g8J9fjTFyl2fCtc5FB5til47+g=="],
 
-    "@davidvornholt/a11y-testing": ["@davidvornholt/a11y-testing@workspace:packages/a11y-testing"],
-
     "@davidvornholt/browser-testing": ["@davidvornholt/browser-testing@workspace:packages/browser-testing"],
 
     "@davidvornholt/lib-fints": ["@davidvornholt/lib-fints@1.7.2", "", { "dependencies": { "fast-xml-parser": "^5.12.1" } }, "sha512-o+rt3uElr02J4C3cWBfgynDEwJQxjy9bUuXeU2UC2+yel5KMTVqv+Nwu+TsuduJRugl2GwiGTRB5UwtvT5ayhw=="],
-
-    "@davidvornholt/standards": ["@davidvornholt/standards@0.53.1", "", { "dependencies": { "yaml": "^2.9.1" }, "bin": { "standards": "src/cli.ts" } }, "sha512-gsrFuFHaX2aqsjLDvUzYHDMU24dpLa+XDkKDKZzbcplUQ0eJfLXLvx3KpT6GeyxMhNtkxSh/lzwRumOZ0qyOuA=="],
 
     "@davidvornholt/typescript-config": ["@davidvornholt/typescript-config@workspace:packages/typescript-config"],
 
@@ -641,8 +621,6 @@
     "xml-naming": ["xml-naming@0.3.0", "", {}, "sha512-ghig2TBE/H11aOVgmahA3MhimvkBr6JIYknH/Dhdk10nXwdbIqBJsbfMxpvFPG8bAw77gN29aQWvKpmVoPlvPQ=="],
 
     "xtend": ["xtend@4.0.2", "", {}, "sha512-LKYU1iAXJXUgAXn9URjiu+MWhyUXHsvfp7mcuYm9dSUKK0/CjtrUwFAxD82/mCWbtLsGjFIad0wIsod4zrTAEQ=="],
-
-    "yaml": ["yaml@2.9.1", "", { "bin": { "yaml": "bin.mjs" } }, "sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw=="],
 
     "zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
