@@ -8,7 +8,7 @@
   },
   "scripts": {
     "check-types": "tsc --noEmit",
-    "test": "bun test"
+    "test": "bun test --parallel=4"
   },
   "dependencies": {
     "@kontor/archive": "workspace:*",
