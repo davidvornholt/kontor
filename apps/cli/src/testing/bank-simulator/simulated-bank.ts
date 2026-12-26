@@ -41,8 +41,6 @@ import {
 // `controls`, and read `log` to see what reached it. The log never holds a
 // PIN.
 
-export type { LoggedMessage, SimulatedBankOptions } from './bank-state';
-
 type Handled = {
   readonly dialogId: string;
   readonly segments: ReadonlyArray<ResponseSegment>;

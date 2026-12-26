@@ -75,8 +75,6 @@ const bookingOf = (row: PurchaseBookingRow) => ({
   remittance: row.remittance,
 });
 
-export type PurchaseBooking = ReturnType<typeof bookingOf>;
-
 // Amazon orders booked in the window, newest first, each with its bookings
 // (also those outside the window, so a late refund still shows) and its
 // totals. Amazon bookings without an order number are listed on their own.

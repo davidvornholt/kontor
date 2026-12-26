@@ -18,7 +18,6 @@
       },
       "dependencies": {
         "@davidvornholt/lib-fints": "1.7.2",
-        "@effect/sql-pg": "^4.2.1",
         "@kontor/archive": "workspace:*",
         "@kontor/db": "workspace:*",
         "effect": "^4.2.1",
@@ -33,7 +32,6 @@
       "name": "@kontor/web",
       "version": "0.0.0",
       "dependencies": {
-        "@effect/sql-pg": "^4.2.1",
         "@fontsource-variable/recursive": "5.3.1",
         "@kontor/archive": "workspace:*",
         "@kontor/db": "workspace:*",
@@ -69,7 +67,6 @@
       },
       "devDependencies": {
         "@davidvornholt/typescript-config": "workspace:*",
-        "@effect/sql-pg": "^4.2.1",
         "@types/bun": "^1.4.4",
         "typescript": "7.0.2",
       },

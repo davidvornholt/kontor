@@ -7,8 +7,6 @@ import { UsageError } from '../../shared/command-line';
 // The filters `transactions` and `totals` share, checked before any query
 // runs so a mistyped value is a usage error, not an empty result.
 
-export type { TransactionFilter } from '@kontor/archive/filter';
-
 export type RawFilter = {
   readonly account: string | undefined;
   readonly from: string | undefined;

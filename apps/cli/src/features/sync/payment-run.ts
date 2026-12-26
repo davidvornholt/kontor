@@ -1,16 +1,11 @@
-import type { BankAccount } from '@davidvornholt/lib-fints';
+import type { BankAccount, TransferResponse } from '@davidvornholt/lib-fints';
 import { approvalStatus, readApprovalFacts } from '@kontor/archive/approval';
 import { Clock, Duration, Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { Settings } from '../../shared/settings';
 import { readBankConnection, writeRun } from './archive-writes';
 import { type OnLockSession, withBankLock } from './bank-lock';
-import {
-  type BankAnswer,
-  type BankSession,
-  openSession,
-  type TransferResponse,
-} from './bank-session';
+import { type BankAnswer, type BankSession, openSession } from './bank-session';
 import { readCredentials } from './credentials';
 import { type CallFailure, PaymentError } from './errors/errors';
 import {
