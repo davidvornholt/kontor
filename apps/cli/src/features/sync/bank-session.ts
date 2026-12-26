@@ -22,8 +22,6 @@ import {
 import type { BankCredentials } from './credentials';
 import { BankSetupError } from './errors/errors';
 
-export type { TransferResponse } from '@davidvornholt/lib-fints';
-
 export const productVersion = '0.1';
 
 // lib-fints does not export this type from its entry point.

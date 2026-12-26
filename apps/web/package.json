@@ -12,7 +12,6 @@
     "test:browser": "playwright test"
   },
   "dependencies": {
-    "@effect/sql-pg": "^4.2.1",
     "@fontsource-variable/recursive": "5.3.1",
     "@kontor/archive": "workspace:*",
     "@kontor/db": "workspace:*",

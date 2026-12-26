@@ -1,10 +1,6 @@
-import type { VopResult } from '@davidvornholt/lib-fints';
+import type { TransferResponse, VopResult } from '@davidvornholt/lib-fints';
 import type { ApprovalEventRecord, SyncOutcome } from './archive-writes';
-import {
-  type BankAnswer,
-  isRejection,
-  type TransferResponse,
-} from './bank-session';
+import { type BankAnswer, isRejection } from './bank-session';
 import type { CallFailure } from './errors/errors';
 import type { PayeeCheck, PaymentStatus } from './payment-proposals';
 import { describeAnswers } from './run-support';

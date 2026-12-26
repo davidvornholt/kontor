@@ -31,8 +31,6 @@ const signInAs = async (id: number, login: string) => {
   return { auth, authorize, callback };
 };
 
-const cookiesOf = cookieHeader;
-
 describe('GitHub sign-in', () => {
   it('sends the browser to GitHub, which sends it back to the callback', async () => {
     const { authorize } = await signInAs(Number(allowedId), 'owner');
@@ -46,7 +44,7 @@ describe('GitHub sign-in', () => {
     const { auth, callback } = await signInAs(Number(allowedId), 'owner');
     expect(callback.status).toBe(302);
     expect(callback.headers.get('location')).toBe('/');
-    const cookies = new Headers({ cookie: cookiesOf(callback) });
+    const cookies = new Headers({ cookie: cookieHeader(callback) });
     expect(await readSession(auth, allowedId, cookies)).toEqual({
       name: 'owner',
     });
@@ -77,13 +75,13 @@ describe('GitHub sign-in', () => {
 
   it('stops counting a session once another account is configured', async () => {
     const { auth, callback } = await signInAs(Number(allowedId), 'owner');
-    const cookies = new Headers({ cookie: cookiesOf(callback) });
+    const cookies = new Headers({ cookie: cookieHeader(callback) });
     expect(await readSession(auth, '999', cookies)).toBeNull();
   });
 
   it('refuses a session sealed with another secret', async () => {
     const { callback } = await signInAs(Number(allowedId), 'owner');
-    const cookies = new Headers({ cookie: cookiesOf(callback) });
+    const cookies = new Headers({ cookie: cookieHeader(callback) });
     const other = createAuth({
       ...settings,
       authSecret: 'another-secret-that-is-long-enough-for-better-auth-98765',
@@ -94,7 +92,7 @@ describe('GitHub sign-in', () => {
   it('serves none of the other Better Auth endpoints', async () => {
     const auth = createAuth(settings);
     const { callback } = await signInAs(Number(allowedId), 'owner');
-    const cookie = cookiesOf(callback);
+    const cookie = cookieHeader(callback);
     for (const [method, path] of [
       ['POST', '/api/auth/update-user'],
       ['POST', '/api/auth/sign-in/social'],

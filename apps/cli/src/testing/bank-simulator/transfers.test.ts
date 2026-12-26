@@ -19,7 +19,7 @@ import {
 } from './fixtures';
 import { type SimulatedBank, startSimulatedBank } from './simulated-bank';
 import { handleTransfer } from './transfers';
-import type { RequestSegment, ResponseSegment } from './wire';
+import type { RequestSegment } from './wire';
 
 const currentAccount = '1234567';
 const currentIban = 'DE15370501980001234567';
@@ -292,8 +292,6 @@ describe('what the bank checks in a transfer message', () => {
   const hkvpp: RequestSegment = {
     header: { segId: 'HKVPP', segNr: 3 },
   };
-  const codes = (segments: ReadonlyArray<ResponseSegment>) =>
-    answerCodes(segments);
 
   it('refuses an order whose TAN request names another order', () => {
     const bankState = state();
@@ -302,7 +300,7 @@ describe('what the bank checks in a transfer message', () => {
       dialog(),
       request({ pain: pain('Stadtwerke Köln') }, hkvpp, 'HKSAL'),
     );
-    expect(codes(answer)).toEqual([9050]);
+    expect(answerCodes(answer)).toEqual([9050]);
     expect(bankState.pending.size).toBe(0);
   });
 
@@ -340,14 +338,14 @@ describe('what the bank checks in a transfer message', () => {
         ownDialog,
         request({ pain: checkedPain, ...change }, hkvpa),
       );
-      expect(codes(changed)).toEqual([9210]);
+      expect(answerCodes(changed)).toEqual([9210]);
       expect(bankState.pending.size).toBe(0);
       const same = handleTransfer(
         bankState,
         ownDialog,
         request({ pain: checkedPain }, hkvpa),
       );
-      expect(codes(same)).toEqual([30, 3955]);
+      expect(answerCodes(same)).toEqual([30, 3955]);
       expect(bankState.pending.size).toBe(1);
     },
   );
