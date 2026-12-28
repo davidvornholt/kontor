@@ -123,5 +123,8 @@ export const pollApproval = (
     ];
   }
   state.pending.delete(reference);
-  return pending.result(hktan.header.segNr);
+  return [
+    ...pending.result(hktan.header.segNr),
+    segment('HITAN', 7, { tanProcess: 'S', orderReference: reference }),
+  ];
 };

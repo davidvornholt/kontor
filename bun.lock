@@ -17,7 +17,7 @@
         "kontor": "./src/app/cli.ts",
       },
       "dependencies": {
-        "@davidvornholt/lib-fints": "1.7.2",
+        "@davidvornholt/lib-fints": "1.7.3",
         "@kontor/archive": "workspace:*",
         "@kontor/db": "workspace:*",
         "effect": "^4.2.1",
@@ -163,7 +163,7 @@
 
     "@davidvornholt/browser-testing": ["@davidvornholt/browser-testing@workspace:packages/browser-testing"],
 
-    "@davidvornholt/lib-fints": ["@davidvornholt/lib-fints@1.7.2", "", { "dependencies": { "fast-xml-parser": "^5.12.1" } }, "sha512-o+rt3uElr02J4C3cWBfgynDEwJQxjy9bUuXeU2UC2+yel5KMTVqv+Nwu+TsuduJRugl2GwiGTRB5UwtvT5ayhw=="],
+    "@davidvornholt/lib-fints": ["@davidvornholt/lib-fints@1.7.3", "", { "dependencies": { "fast-xml-parser": "^5.12.1" } }, "sha512-ZTiLnmlHa2p4f0Ed25Rysq1LApre16yBvaMVUL7oZ8mGwvTXCzAQ5Az0GB+X9SeBL+uWYOoBQ8xQJ1cPeazIkw=="],
 
     "@davidvornholt/typescript-config": ["@davidvornholt/typescript-config@workspace:packages/typescript-config"],
 

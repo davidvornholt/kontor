@@ -98,10 +98,18 @@ describe('what Kontor does after an answer', () => {
   });
 
   it('reports an execution as it is, and an uncertain stop as unclear', () => {
-    expect(nextAction(response({ vop: vop('match') }), fresh)).toMatchObject({
+    expect(
+      nextAction(
+        response({ executionConfirmed: true, vop: vop('match') }),
+        fresh,
+      ),
+    ).toMatchObject({
       _tag: 'End',
       drop: false,
-      ending: { status: 'executed' },
+      ending: {
+        status: 'executed',
+        message: 'The bank executed the transfer.',
+      },
     });
     expect(
       nextAction(

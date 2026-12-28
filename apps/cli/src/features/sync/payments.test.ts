@@ -104,6 +104,7 @@ describe('approving a payment', () => {
       status: 'executed',
       verificationOfPayee: { result: 'match', code: 'RCVC' },
     });
+    expect(result.message).toContain('did not say that it executed it');
     expect(said).toContain(
       'Approve the transfer in your pushTAN app; Kontor is waiting.',
     );
