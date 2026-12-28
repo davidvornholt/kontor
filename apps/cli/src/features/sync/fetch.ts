@@ -11,7 +11,7 @@ import {
   transactionRecords,
 } from './mapping';
 
-// One pass over David's accounts: the balance, then the statements for the
+// One pass over the user's accounts: the balance, then the statements for the
 // window the caller picks. The pass stops at the first request the bank
 // will not serve, or whose statements Kontor cannot read, keeping what
 // it read so far, so a sync that is asked for an approval halfway still
@@ -20,7 +20,7 @@ import {
 export type CallError = CallFailure | StatementParseError;
 
 // What to do when the bank asks for an approval: a sync gives up at once (it
-// has nobody to approve), a login waits for David's pushTAN approval.
+// has nobody to approve), a login waits for the user's pushTAN approval.
 export type Approver = <A>(
   reply: Reply<A>,
   poll: (reference: string) => Effect.Effect<Reply<A>, CallError>,

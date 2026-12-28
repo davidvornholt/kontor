@@ -26,7 +26,7 @@ import {
 } from './payment-testing';
 import { runSync } from './sync';
 
-// The payment path against the simulated bank: an agent proposes, David
+// The payment path against the simulated bank: an agent proposes, the user
 // approves in the thread (approve-payment) and then the pushTAN. Money moves
 // only after both, and only when the payee check reports a match.
 
@@ -35,7 +35,7 @@ beforeEach(resetPaymentBank);
 afterAll(() => harness?.close(), timeoutMs);
 
 describe('proposing a payment', () => {
-  it('shows what David approves and sends nothing to the bank', async () => {
+  it('shows what the user approves and sends nothing to the bank', async () => {
     const before = harness.bank.log.length;
     const payment = await propose();
     expect(payment).toMatchObject({
@@ -72,7 +72,7 @@ describe('proposing a payment', () => {
     await harness.run(proposePayment({ ...invoice, ...reference }));
     expect(
       await failure(harness.run(proposePayment({ ...invoice, ...reference }))),
-    ).toContain('waiting for David');
+    ).toContain('waiting for the user');
   });
 
   it('points to a payment being sent instead of proposing it again', async () => {
@@ -88,7 +88,7 @@ describe('proposing a payment', () => {
       harness.run(proposePayment({ ...invoice, reference: payment.reference })),
     );
     expect(message).toContain('being sent right now');
-    expect(message).not.toContain('pays it himself');
+    expect(message).not.toContain('may have been paid');
   });
 
   it('needs the account to pay from when the archive holds several', async () => {
@@ -97,7 +97,7 @@ describe('proposing a payment', () => {
 });
 
 describe('approving a payment', () => {
-  it('sends it after the payee check matches and David approves the pushTAN', async () => {
+  it('sends it after the payee check matches and the user approves the pushTAN', async () => {
     const payment = await propose();
     const { result, said } = await approve(payment);
     expect(result).toMatchObject({
@@ -219,7 +219,7 @@ describe('a payee check that does not match', () => {
 describe('the pushTAN', () => {
   // lib-fints counts a declined approval as an outcome it cannot be sure
   // of, because the bank still holds the order; Kontor reports it so.
-  it('executes nothing when David declines it, and syncs go on', async () => {
+  it('executes nothing when the user declines it, and syncs go on', async () => {
     harness.bank.controls.rejectApprovals(true);
     const payment = await propose();
     const transfers = harness.bank.transfers.length;

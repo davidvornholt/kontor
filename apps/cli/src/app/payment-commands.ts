@@ -17,7 +17,7 @@ import { type CommandEffect, json, printed } from './command-support';
 // The payment door is a door of its own, with its own SSH key, so the
 // read-only agent door stays read-only.
 
-// How often Kontor asks whether David approved the pushTAN, at the least,
+// How often Kontor asks whether the user approved the pushTAN, at the least,
 // and how long it waits before it ends the transfer.
 const minPollInterval = Duration.fromInputUnsafe('2 seconds');
 const approvalTimeout = Duration.fromInputUnsafe('5 minutes');
@@ -32,7 +32,7 @@ const proposeCommand = defineCommand(
     name: 'propose-payment',
     summary: 'Propose paying an invoice; nothing reaches the bank yet',
     description:
-      'Records a proposal and prints what David approves: the invoice, payee, IBAN, amount, reference, the account it comes from, and how often the archive shows that IBAN was paid before. Show it to David in full.',
+      'Records a proposal and prints what the user approves: the invoice, payee, IBAN, amount, reference, the account it comes from, and how often the archive shows that IBAN was paid before. Show it to the user in full.',
     flags: {
       invoice: flag.text(
         'text',
@@ -78,13 +78,13 @@ const approveCommand = defineCommand(
   {
     name: 'approve-payment',
     summary:
-      'Send a proposal David approved; the bank usually asks him for a pushTAN (waits up to 5 minutes)',
+      'Send a proposal the user approved; the bank usually asks them for a pushTAN (waits up to 5 minutes)',
     description:
-      'Run it only after David approved this proposal in the thread, with the IBAN and amount he saw, because the bank may execute the transfer on it alone. The bank checks the payee first: anything but a match drops the transfer, and Kontor confirms nothing. On a match the bank usually sends David a pushTAN and executes the transfer only when he approves it, but it may waive the pushTAN and execute the transfer straight away. A proposal reaches the bank at most once.',
+      'Run it only after the user approved this proposal in the thread, with the IBAN and amount they saw, because the bank may execute the transfer on it alone. The bank checks the payee first: anything but a match drops the transfer, and Kontor confirms nothing. On a match the bank usually sends the user a pushTAN and executes the transfer only when they approve it, but it may waive the pushTAN and execute the transfer straight away. A proposal reaches the bank at most once.',
     flags: {
-      id: flag.text('id', 'The payment David approved'),
-      iban: flag.text('iban', 'The IBAN David approved'),
-      amount: flag.text('euros', 'The amount David approved'),
+      id: flag.text('id', 'The payment the user approved'),
+      iban: flag.text('iban', 'The IBAN the user approved'),
+      amount: flag.text('euros', 'The amount the user approved'),
     },
   },
   (values): CommandEffect =>
@@ -103,7 +103,7 @@ const approveCommand = defineCommand(
 const cancelCommand = defineCommand(
   {
     name: 'cancel-payment',
-    summary: 'Drop a proposal David did not approve',
+    summary: 'Drop a proposal the user did not approve',
     flags: {
       id: flag.text('id', 'The payment to drop'),
     },
@@ -122,9 +122,9 @@ export const paymentCommands = [
 export const paymentDoorProgram: Program<CommandEffect> = {
   name: 'kontor',
   summary:
-    'Kontor’s payment door: propose payments, and send the ones David approved.',
+    'Kontor’s payment door: propose payments, and send the ones the user approved.',
   footer:
-    'Money moves only after David approved the proposal in the thread. The bank usually asks for a pushTAN in his app as well, but it may execute the transfer without one, so his approval in the thread is the final one. Any payee check other than a match stops the payment.',
+    'Money moves only after the user approved the proposal in the thread. The bank usually asks for a pushTAN in their app as well, but it may execute the transfer without one, so their approval in the thread is the final one. Any payee check other than a match stops the payment.',
   commands: paymentCommands,
 };
 

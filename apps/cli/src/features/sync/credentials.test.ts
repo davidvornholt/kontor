@@ -7,7 +7,7 @@ const directory = `/tmp/kontor-credentials-${crypto.randomUUID()}`;
 const file = (name: string) => `${directory}/${name}`;
 
 beforeAll(async () => {
-  await Bun.write(file('login'), 'david.sim\n');
+  await Bun.write(file('login'), 'user.sim\n');
   await Bun.write(file('pin'), '24680\n');
   await Bun.write(file('product'), 'ABCDEF0123456789\n');
   await Bun.write(file('placeholder'), 'REPLACE_ME\n');
@@ -46,7 +46,7 @@ const failure = async (overrides: Partial<BankSettings>) => {
 describe('bank credentials', () => {
   it('reads the first line of each file and keeps the PIN redacted', async () => {
     const credentials = Result.getOrThrow(await read({}));
-    expect(credentials.login).toBe('david.sim');
+    expect(credentials.login).toBe('user.sim');
     expect(credentials.productId).toBe('ABCDEF0123456789');
     expect(Redacted.value(credentials.pin)).toBe('24680');
     expect(String(credentials.pin)).not.toContain('24680');

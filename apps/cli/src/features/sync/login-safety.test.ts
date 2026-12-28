@@ -7,8 +7,8 @@ import { testLogin } from '../../testing/login-options';
 import { type LoginOptions, runLogin } from './login';
 import { runSync } from './sync';
 
-// What protects David's online banking: three wrong PINs in a row lock it,
-// so after one refusal Kontor contacts the bank again only when David says
+// What protects the user's online banking: three wrong PINs in a row lock it,
+// so after one refusal Kontor contacts the bank again only when the user says
 // so. An approval declined or left unanswered in the app, at any point of a
 // login, stops syncing until the next login.
 
@@ -93,7 +93,7 @@ describe('logins that do not go through', () => {
   );
 
   it(
-    'ends the login when David declines the push',
+    'ends the login when the user declines the push',
     async () => {
       harness.bank.controls.rejectApprovals(true);
       const { options } = testLogin();
@@ -107,7 +107,7 @@ describe('logins that do not go through', () => {
   );
 
   it(
-    'refuses a second login after a refusal unless David asks for one',
+    'refuses a second login after a refusal unless the user asks for one',
     async () => {
       const before = harness.bank.log.length;
       const { options } = testLogin();
@@ -120,7 +120,7 @@ describe('logins that do not go through', () => {
   );
 
   it(
-    'logs in when David retries',
+    'logs in when the user retries',
     async () => {
       const { options } = testLogin({ retryAfterRejection: true });
       const report = await harness.run(runLogin(options));
@@ -168,7 +168,7 @@ describe('a wrong PIN', () => {
   });
 
   it(
-    'syncs again once David fixed the PIN and logged in',
+    'syncs again once the user fixed the PIN and logged in',
     async () => {
       await harness.writePin(simulatedPin);
       const { options } = testLogin({ retryAfterRejection: true });
@@ -197,7 +197,7 @@ describe('a wrong PIN', () => {
 
 describe('an approval the login asks for while it reads the accounts', () => {
   it(
-    'stops syncing when David declines it',
+    'stops syncing when the user declines it',
     async () => {
       harness.bank.controls.requireApprovalForStatements(true);
       harness.bank.controls.rejectApprovals(true);

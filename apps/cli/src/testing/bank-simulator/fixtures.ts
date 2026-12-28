@@ -2,7 +2,7 @@ import { addDays } from '@kontor/archive/dates';
 import type { SimulatedAccount, SimulatedTransaction } from './statements';
 import type { SimulatedPayee } from './transfers';
 
-// David's simulated accounts: a current account with CAMT statements and a
+// The user's simulated accounts: a current account with CAMT statements and a
 // savings account the bank offers only MT940 for. Bookings reach back 150
 // days, so a first fetch of 85 days leaves older ones for a deep-history
 // login, and include the cases Kontor must keep apart: two identical card
@@ -10,10 +10,10 @@ import type { SimulatedPayee } from './transfers';
 // IBAN carries valid check digits, because lib-fints checks them before a
 // transfer.
 
-export const simulatedLogin = 'david.sim';
+export const simulatedLogin = 'user.sim';
 export const simulatedPin = '24680';
 export const simulatedBankCode = '12030000';
-export const simulatedHolder = 'David Vornholt';
+export const simulatedHolder = 'Alex Example';
 
 type BookingDetails = Partial<SimulatedTransaction> & {
   readonly counterpartyName: string;
@@ -115,13 +115,13 @@ export const simulatedAccounts = (today: string): Array<SimulatedAccount> => [
     bookedCents: 500_000,
     transactions: [
       booking(today, 60, 10_000, {
-        counterpartyName: 'David Vornholt',
+        counterpartyName: 'Alex Example',
         remittance: 'Sparrate',
         counterpartyIban: 'DE15370501980001234567',
         counterpartyBic: 'COLSDE33XXX',
       }),
       booking(today, 30, 10_000, {
-        counterpartyName: 'David Vornholt',
+        counterpartyName: 'Alex Example',
         remittance: 'Sparrate',
         counterpartyIban: 'DE15370501980001234567',
         counterpartyBic: 'COLSDE33XXX',

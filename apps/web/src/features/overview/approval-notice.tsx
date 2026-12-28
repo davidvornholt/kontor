@@ -2,8 +2,8 @@ import type { ApprovalReason, ApprovalStatus } from '@kontor/archive/approval';
 import { TriangleAlert } from 'lucide-react';
 import { formatMoment } from '@/shared/format';
 
-// Why syncs stopped, in the words David acts on. Only a new login on the server
-// starts them again; the agent door on his workstation can't log in.
+// Why syncs stopped, in the words the user acts on. Only a new login on the server
+// starts them again; the agent door on the user's workstation can't log in.
 const pausedBecause: Partial<Record<ApprovalReason, string>> = {
   'never-approved':
     'Kontor has not been approved at the bank yet. Syncs start after the first `sudo kontor-login` on the server.',

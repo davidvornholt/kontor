@@ -8,9 +8,9 @@ import { Clock, Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { PaymentError } from './errors/errors';
 
-// Payments an agent proposes and David approves (issue #7). A proposal only
+// Payments an agent proposes and the user approves (issue #7). A proposal only
 // writes a row: nothing reaches the bank until `kontor approve-payment`, which
-// David's approval in the thread starts, and the bank then asks for his
+// the user's approval in the thread starts, and the bank then asks for their
 // pushTAN. These commands are served by the payment door, never by the
 // read-only agent door.
 
@@ -174,7 +174,7 @@ const debtorAccount = Effect.fn('debtorAccount')(function* (
 
 // Builds the transfer's pain.001 once, as lib-fints will, so an IBAN, name,
 // amount or reference the bank would never accept fails here and not after
-// David approved it.
+// the user approved it.
 const checkTransfer = (
   debtor: { readonly iban: string; readonly holder: string | null },
   transfer: {
@@ -244,13 +244,13 @@ const unresolvedDuplicate = Effect.fn('unresolvedDuplicate')(function* (key: {
       and reference = ${key.reference}`;
   const id = other?.id ?? '';
   const messages: Record<string, string> = {
-    proposed: `Payment ${id} with the same IBAN, amount and reference is waiting for David's approval; show it instead of proposing it again.`,
+    proposed: `Payment ${id} with the same IBAN, amount and reference is waiting for the user's approval; show it instead of proposing it again.`,
     submitted: `Payment ${id} with the same IBAN, amount and reference is being sent right now; wait for it and show its outcome with kontor-pay payments --id ${id}.`,
   };
   return yield* new PaymentError({
     message:
       messages[other?.status ?? ''] ??
-      `Payment ${id} with the same IBAN, amount and reference may have been paid (outcome_unclear), so Kontor does not propose it again. David finds out from his bank whether that order was executed; a payment it shows no booking for yet may still be executed.`,
+      `Payment ${id} with the same IBAN, amount and reference may have been paid (outcome_unclear), so Kontor does not propose it again. The user finds out from their bank whether that order was executed; a payment it shows no booking for yet may still be executed.`,
   });
 });
 
@@ -308,7 +308,7 @@ export const proposePayment = Effect.fn('proposePayment')(function* (
   return paymentView(yield* readPayment(id));
 });
 
-// Drops a proposal David did not approve. A payment Kontor sent to the bank
+// Drops a proposal the user did not approve. A payment Kontor sent to the bank
 // can no longer be cancelled here.
 export const cancelPayment = Effect.fn('cancelPayment')(function* (id: string) {
   const sql = yield* SqlClient;

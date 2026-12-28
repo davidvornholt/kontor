@@ -154,7 +154,7 @@ describe('a transfer to a payee whose name matches', () => {
     ).toBe(true);
   });
 
-  it('executes nothing when David declines the pushTAN', async () => {
+  it('executes nothing when the user declines the pushTAN', async () => {
     bank.controls.rejectApprovals(true);
     const first = await client.transfer(currentAccount, invoice);
     const ended = await client.transferWithTan(first.tanReference ?? '');

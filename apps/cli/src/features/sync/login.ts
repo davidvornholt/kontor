@@ -31,10 +31,10 @@ import {
   today,
 } from './run-support';
 
-// `kontor login`, run by David at a terminal on the server: the one command that
+// `kontor login`, run by the user at a terminal on the server: the one command that
 // waits for a pushTAN approval. On first use it fetches the bank's
 // parameters and picks the decoupled (pushTAN) method; then it opens a
-// dialog the bank may ask David to approve, and reads the accounts like a
+// dialog the bank may ask the user to approve, and reads the accounts like a
 // sync, waiting for approvals the bank asks for along the way, such as for
 // bookings older than 90 days.
 
@@ -150,7 +150,7 @@ const nameTanMedium = (
   );
 
 // Opens a dialog with strong authentication: the bank either asks for an
-// approval, which David gives in the app, or confirms the last one holds.
+// approval, which the user gives in the app, or confirms the last one holds.
 const authenticate = (
   session: BankSession,
   progress: Progress,

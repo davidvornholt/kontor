@@ -177,7 +177,7 @@ describe('a continuation the bank asks to approve', () => {
   );
 
   it(
-    'brings every page in a login once David approves',
+    'brings every page in a login once the user approves',
     async () => {
       const before = harness.bank.log.length;
       const { options } = testLogin();

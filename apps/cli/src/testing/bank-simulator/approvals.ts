@@ -46,7 +46,7 @@ export const checkCredentials = (
   state.wrongPinsInARow = 0;
 };
 
-// Asks David to approve in the app; `result` answers the order once David
+// Asks the user to approve in the app; `result` answers the order once the user
 // has.
 export const requestApproval = (
   state: BankState,
@@ -86,7 +86,7 @@ export const requestApproval = (
   ];
 };
 
-// A status request for a pending approval: 3956 while David has not yet
+// A status request for a pending approval: 3956 while the user has not yet
 // approved in the app, then the original order's result.
 export const pollApproval = (
   state: BankState,

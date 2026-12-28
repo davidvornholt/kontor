@@ -6,7 +6,7 @@ import type { WebSettings } from '../settings';
 // GitHub login for one account, without a database: the session lives in an
 // encrypted cookie that only this page's secret opens, so the page writes
 // nothing anywhere and reads the archive as kontor_reader alone. A session
-// lasts twelve hours and is never extended; then David signs in again.
+// lasts twelve hours and is never extended; then the user signs in again.
 
 const sessionSeconds = 43_200;
 
@@ -76,7 +76,7 @@ const callbackPath = '/api/auth/callback/github';
 const forbidden = 403;
 
 // The one Better Auth endpoint the page serves over HTTP: where GitHub sends
-// David back. Signing in and out run as server actions, and everything else
+// the user back. Signing in and out run as server actions, and everything else
 // Better Auth offers (updating the user, linking accounts) is not reachable.
 // An account that may not sign in goes back to the sign-in page, told why.
 export const handleAuthRequest = async (
