@@ -1,7 +1,7 @@
-# Kontor's agent skills in share/kontor/skills/<skill>, the layout nix-config
-# links into ~/.agents/skills. passthru.skills names them. The command the
-# skills describe runs in the released image on prod-1; on a workstation,
-# `kontor` is nix-config's SSH wrapper around it.
+# Kontor's agent skills in share/kontor/skills/<skill>, the layout my NixOS
+# configuration links into ~/.agents/skills. passthru.skills names them. The
+# command the skills describe runs in the released image on the server; on a
+# workstation, `kontor` is an SSH wrapper around it.
 {
   lib,
   stdenvNoCC,

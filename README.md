@@ -7,7 +7,7 @@ Kontor keeps a read-only, append-only archive of my bank accounts, fetched over 
 Kontor uses [lib-fints](https://github.com/robocode13/lib-fints) through my fork build [`@davidvornholt/lib-fints`](https://github.com/davidvornholt/lib-fints/blob/dv/FORK.md), pinned exactly, because it needs SEPA credit transfers with verification of payee that upstream hasn't released. FORK.md describes what the fork adds, how its builds reach Kontor, and when Kontor moves back to `lib-fints`.
 
 - lib-fints runs in the same Bun and TypeScript process as the rest of Kontor, so the bank code shares Effect's error handling, the types and the tests, and the container needs no second runtime.
-- python-fints is older and more widely used against Sparkassen, but it would add a Python runtime and a process boundary for the same features. Switch to it if lib-fints fails against the real bank in a way Kontor can't work around.
+- python-fints is older and more widely used, but it would add a Python runtime and a process boundary for the same features. Switch to it if lib-fints fails against the real bank in a way Kontor can't work around.
 
 lib-fints's debug mode logs bank responses, which carry account data. Kontor never enables it.
 
@@ -25,13 +25,13 @@ PostgreSQL holds the archive. A switch between CAMT and MT940 changes the bookin
 
 ## Agent door
 
-Agents reach Kontor only over a restricted SSH key on prod-1, whose forced command ends in `kontor door` inside a fresh reader container. The door runs only the read commands, and its container connects as `kontor_reader`, so even a command that slipped through could not write. The SSH setup lives in personal-infra. On a workstation, `kontor` is nix-config's SSH client for the door: it wraps each argument in single quotes and sends a `'` as `'"'"'`, so `tokenize` in `features/door/door.ts` must keep reading that as the original words.
+Agents reach Kontor only over a restricted SSH key, whose forced command ends in `kontor door` inside a fresh reader container. The door runs only the read commands, and its container connects as `kontor_reader`, so even a command that slipped through could not write. The server's SSH setup and the client live in other repositories. On a workstation, `kontor` is an SSH client for the door: it wraps each argument in single quotes and sends a `'` as `'"'"'`, so `tokenize` in `features/door/door.ts` must keep reading that as the original words.
 
-The agent skill is in `apps/cli/skills/kontor`. Don't install it globally: Kontor is for life threads, never for code repositories. life's AGENTS.md points its threads to the skill in the z890's checkout, `~/dev/kontor/apps/cli/skills/kontor/SKILL.md`.
+The agent skill is in `apps/cli/skills/kontor`. Don't install it globally: Kontor is for my personal threads, which read the skill from a local checkout, never for code repositories.
 
 ## Payment door
 
-Agents propose payments through a door of their own, so the agent door stays read-only. Its forced command is `kontor payment-door`, which serves only `propose-payment`, `payments`, `approve-payment` and `cancel-payment`. It runs as `kontor_sync` with the bank secrets, like `kontor-login`, because `approve-payment` talks to the bank; the reader role sees no payments. Its SSH key and forced command belong in personal-infra, and its client, `kontor-pay`, in nix-config.
+Agents propose payments through a door of their own, so the agent door stays read-only. Its forced command is `kontor payment-door`, which serves only `propose-payment`, `payments`, `approve-payment` and `cancel-payment`. It runs as `kontor_sync` with the bank secrets, like `kontor-login`, because `approve-payment` talks to the bank; the reader role sees no payments. Its SSH key and forced command and its client, `kontor-pay`, live in other repositories too.
 
 Money moves only after I approve, usually twice.
 
@@ -59,4 +59,4 @@ just dev-db-start
 bun --env-file=packages/db/.env.local run check
 ```
 
-Tests run against a simulated bank (`apps/cli/src/testing/bank-simulator`), never the real one. It covers accounts and balances, CAMT and MT940, 3040 paging, the decoupled pushTAN flow with its expiry, a TAN request mid-sync, a wrong PIN, and SEPA transfers with verification of payee: a match asks for the pushTAN at once, while a close match, no match or a check that wasn't possible comes back without a TAN and executes only after HKVPA. It enforces an online transfer limit and books executed transfers, so the next sync sees them. It encodes its answers with lib-fints's own codec, so it tests how Kontor handles a bank's behaviour, not whether lib-fints speaks a real Sparkasse's dialect. The first login against the real bank is that test.
+Tests run against a simulated bank (`apps/cli/src/testing/bank-simulator`), never the real one. It covers accounts and balances, CAMT and MT940, 3040 paging, the decoupled pushTAN flow with its expiry, a TAN request mid-sync, a wrong PIN, and SEPA transfers with verification of payee: a match asks for the pushTAN at once, while a close match, no match or a check that wasn't possible comes back without a TAN and executes only after HKVPA. It enforces an online transfer limit and books executed transfers, so the next sync sees them. It encodes its answers with lib-fints's own codec, so it tests how Kontor handles a bank's behaviour, not whether lib-fints speaks a real bank's dialect. The first login against the real bank is that test.

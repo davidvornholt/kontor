@@ -105,7 +105,7 @@ describe('approving a payment', () => {
       verificationOfPayee: { result: 'match', code: 'RCVC' },
     });
     expect(said).toContain(
-      'Approve the transfer in your S-pushTAN app; Kontor is waiting.',
+      'Approve the transfer in your pushTAN app; Kontor is waiting.',
     );
     expect(harness.bank.transfers.at(-1)).toMatchObject({
       creditorIban: stadtwerke,

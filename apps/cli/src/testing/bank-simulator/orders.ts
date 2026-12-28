@@ -16,7 +16,7 @@ import {
 // Business orders: balances (HKSAL) and statements (HKCAZ, HKKAZ), each
 // answered from the simulated accounts. Statements come in pages of
 // `pageSize` bookings; every page but the last carries a 3040 answer with a
-// continuation mark, as a Sparkasse does for long date ranges.
+// continuation mark, as real banks do for long date ranges.
 
 // How the bank answers a statement order that carries a continuation mark:
 // with the next page, with a refusal, with the same mark again, as a bank

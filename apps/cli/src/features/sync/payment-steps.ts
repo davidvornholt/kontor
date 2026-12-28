@@ -53,7 +53,7 @@ const mismatch = (vop: VopResult | undefined): Action => ({
   drop: true,
   ending: {
     status: 'payee_mismatch',
-    message: `The payee's name ${resultText[vop?.result ?? 'notApplicable']} the name the payee's bank holds for the IBAN${vop?.suggestedName === undefined ? '' : ` (it holds "${vop.suggestedName}")`}, so Kontor dropped the transfer and nothing was paid. Check the invoice with David; a corrected payment needs a new proposal. If S-pushTAN shows an approval for it, decline it.`,
+    message: `The payee's name ${resultText[vop?.result ?? 'notApplicable']} the name the payee's bank holds for the IBAN${vop?.suggestedName === undefined ? '' : ` (it holds "${vop.suggestedName}")`}, so Kontor dropped the transfer and nothing was paid. Check the invoice with David; a corrected payment needs a new proposal. If the pushTAN app shows an approval for it, decline it.`,
     payeeCheck: payeeCheckOf(vop),
     runOutcome: 'ok',
   },
@@ -156,7 +156,7 @@ export const nextAction = (
 };
 
 // A transfer Kontor dropped, whose cancellation lib-fints could not confirm:
-// the bank's end of the dialog got no answer, or an approval in S-pushTAN may
+// the bank's end of the dialog got no answer, or an approval in the app may
 // have been given before it.
 export const dropUnconfirmed = (ending: Ending): Ending =>
   ending.status === 'outcome_unclear'
@@ -165,13 +165,13 @@ export const dropUnconfirmed = (ending: Ending): Ending =>
         ...ending,
         status: 'outcome_unclear',
         message:
-          'Kontor dropped the transfer, but the bank did not confirm that it will not execute it, for example because an approval in S-pushTAN may still be open. If S-pushTAN shows an approval for it, decline it. David checks his banking app; Kontor does not propose it again.',
+          'Kontor dropped the transfer, but the bank did not confirm that it will not execute it, for example because an approval in the pushTAN app may still be open. If the app shows an approval for it, decline it. David checks his banking app; Kontor does not propose it again.',
       };
 
 export const pushTanTimedOut = (vop: VopResult | undefined): Ending => ({
   status: 'outcome_unclear',
   message:
-    'No pushTAN approval arrived in time, so Kontor ended the transfer. If S-pushTAN still shows the approval, decline it. David checks his banking app; Kontor does not propose it again.',
+    'No pushTAN approval arrived in time, so Kontor ended the transfer. If the pushTAN app still shows the approval, decline it. David checks his banking app; Kontor does not propose it again.',
   payeeCheck: payeeCheckOf(vop),
   runOutcome: 'ok',
 });

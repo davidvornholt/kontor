@@ -11,7 +11,7 @@ import { testLogin } from '../../testing/login-options';
 import { runLogin } from './login';
 import { runSync } from './sync';
 
-// The simulated bank, like a Sparkasse, refuses a dialog that names a pushTAN
+// The simulated bank, like some real ones, refuses a dialog that names a pushTAN
 // device it does not know with 9955, so a login has to learn the device's
 // name before it asks for the approval. It lists the devices only in a dialog
 // whose approval request refers to that list, and refuses one without strong

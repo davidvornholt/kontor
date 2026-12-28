@@ -7,7 +7,7 @@ import { runDoor } from './commands';
 import { runPaymentDoor } from './payment-commands';
 
 // The payment door against the simulated bank, running as the sync role as
-// it would on prod-1, and the read-only agent door, which sees no payments.
+// it would on the server, and the read-only agent door, which sees no payments.
 
 const timeoutMs = 60_000;
 

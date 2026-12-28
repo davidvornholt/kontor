@@ -47,7 +47,7 @@ describe('splitting a command line', () => {
     ]);
   });
 
-  // nix-config's `kontor` client quotes each argument this way.
+  // The `kontor` client quotes each argument this way.
   it("reads the workstation client's quoting back as the original words", () => {
     const quote = (word: string) => `'${word.replaceAll("'", `'"'"'`)}'`;
     const original = [

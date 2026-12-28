@@ -83,7 +83,7 @@ const initPayload = (
   ];
 };
 
-// What a Sparkasse answers when the dialog names a pushTAN device it does not
+// What some banks answer when the dialog names a pushTAN device it does not
 // know, including the "default" lib-fints sends without a name.
 const unknownDevice = (segNr: number): ResponseSegment =>
   segmentAnswers(
@@ -97,7 +97,7 @@ const unknownDevice = (segNr: number): ResponseSegment =>
     segNr,
   );
 
-// What a Sparkasse answers when a dialog other than the synchronisation goes
+// What some banks answer when a dialog other than the synchronisation goes
 // without strong authentication, as clients did before PSD2.
 const outdatedClient = (
   segNr: number | undefined,
@@ -235,7 +235,7 @@ export const handleOrders = (
           }),
         ];
       case 'HKTAB':
-        // A Sparkasse lists only all media, as HBCI4Java notes.
+        // Some banks list only all media, as HBCI4Java notes.
         return (order as { readonly mediaType?: number }).mediaType === 0
           ? [executed(segNr), tanMediaSegment(state.tanMedia)]
           : [

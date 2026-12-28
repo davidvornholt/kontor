@@ -72,7 +72,7 @@ describe('the first login and everyday syncs', () => {
         balancesAdded: 2,
       });
       expect(said).toContain(
-        'Approve the request in your S-pushTAN app; Kontor is waiting.',
+        'Approve the request in your pushTAN app; Kontor is waiting.',
       );
       // Two status requests answered "still waiting", then the approval.
       const polls = harness.bank.log.filter(
@@ -223,7 +223,7 @@ describe('when the bank or the calendar asks for a new approval', () => {
       const report = await harness.run(runLogin(options));
       expect(report.outcome).toBe('ok');
       expect(said).toContain(
-        'Approve the request in your S-pushTAN app; Kontor is waiting.',
+        'Approve the request in your pushTAN app; Kontor is waiting.',
       );
       expect(await status()).toMatchObject({
         approvalNeeded: false,

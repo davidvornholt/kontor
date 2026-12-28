@@ -31,9 +31,9 @@ import {
   today,
 } from './run-support';
 
-// `kontor login`, run by David at a terminal on prod-1: the one command that
+// `kontor login`, run by David at a terminal on the server: the one command that
 // waits for a pushTAN approval. On first use it fetches the bank's
-// parameters and picks the decoupled (S-pushTAN) method; then it opens a
+// parameters and picks the decoupled (pushTAN) method; then it opens a
 // dialog the bank may ask David to approve, and reads the accounts like a
 // sync, waiting for approvals the bank asks for along the way, such as for
 // bookings older than 90 days.
@@ -57,7 +57,7 @@ const pushName = /push/iu;
 // The bank's answer to a pushTAN device name it does not know.
 const unknownDeviceCode = 9955;
 
-// The decoupled method the bank offers this user; S-pushTAN at a Sparkasse.
+// The decoupled method the bank offers this user, such as pushTAN.
 const pushTanMethod = (
   methods: ReadonlyArray<TanMethod>,
 ): TanMethod | undefined => {
@@ -88,7 +88,7 @@ const rejectedEnding = (
   };
 };
 
-// Fetches the bank's parameters on first use and selects S-pushTAN.
+// Fetches the bank's parameters on first use and selects pushTAN.
 const firstContact = (
   session: BankSession,
   progress: Progress,
@@ -103,7 +103,7 @@ const firstContact = (
     if (method === undefined) {
       return {
         outcome: 'error' as const,
-        message: `The bank offers no decoupled TAN method (S-pushTAN) for this login; it offers: ${session
+        message: `The bank offers no decoupled TAN method (pushTAN) for this login; it offers: ${session
           .availableTanMethods()
           .map((offered) => `${offered.id} ${offered.name}`)
           .join(', ')}.`,
@@ -138,7 +138,7 @@ const nameTanMedium = (
         outcome: 'error' as const,
         message:
           only === undefined
-            ? 'The bank needs the name of the pushTAN device but lists none. Run kontor login --tan-media with the name the S-pushTAN app shows.'
+            ? 'The bank needs the name of the pushTAN device but lists none. Run kontor login --tan-media with the name the pushTAN app shows.'
             : `The bank lists several TAN devices: ${reply.value.join(', ')}. Run kontor login --tan-media with the one that should receive the approvals.`,
       };
     }
@@ -306,7 +306,7 @@ const loginHoldingBankLock = Effect.fn('loginHoldingBankLock')(function* (
   });
 });
 
-// Stops at once while a sync talks to the bank, as kontor-login on prod-1 does.
+// Stops at once while a sync talks to the bank, as kontor-login on the server does.
 export const runLogin = (options: LoginOptions) =>
   withBankLock(
     () => loginHoldingBankLock(options),

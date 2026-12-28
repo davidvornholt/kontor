@@ -89,7 +89,7 @@ describe('a login with older history', () => {
       ).length;
       expect(polls).toBeGreaterThan(pollsBefore);
       expect(said).toContain(
-        'Approve the request in your S-pushTAN app; Kontor is waiting.',
+        'Approve the request in your pushTAN app; Kontor is waiting.',
       );
     },
     timeoutMs,

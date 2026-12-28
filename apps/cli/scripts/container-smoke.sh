@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the image as prod-1 does: arbitrary users, a read-only root, no
+# Runs the image as the server does: arbitrary users, a read-only root, no
 # capabilities. DATABASE_URL names an empty database whose user may switch to
 # Kontor's roles. The sync before any login must skip without contacting the
 # bank, and the door must refuse sync. The web page must start on a read-only

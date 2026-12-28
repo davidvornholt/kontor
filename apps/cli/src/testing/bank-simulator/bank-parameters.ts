@@ -1,11 +1,11 @@
 import type { SimulatedAccount } from './statements';
 import { type ResponseSegment, rawSegment, segment } from './wire';
 
-// The bank and user parameter data a Sparkasse sends at dialog
+// The bank and user parameter data a bank sends at dialog
 // initialisation, reduced to what Kontor uses: balances (HKSAL), CAMT and
 // MT940 statements (HKCAZ, HKKAZ), SEPA account details (HKSPA), TAN media
 // (HKTAB), SEPA transfers (HKCCS) with verification of payee (HKVPP, HKVPA),
-// and two TAN methods, chipTAN and the decoupled S-pushTAN.
+// and two TAN methods, chipTAN and the decoupled pushTAN.
 
 export const bankParameterVersion = 13;
 export const userParameterVersion = 5;
@@ -20,7 +20,7 @@ export const camtFormat = 'urn:iso:std:iso:20022:tech:xsd:camt.052.001.08';
 const vopReportFormat = 'urn:iso:std:iso:20022:tech:xsd:pain.002.001.10';
 
 // The status-poll timing the bank asks for. Zero keeps tests fast; a real
-// Sparkasse asks for a few seconds.
+// bank asks for a few seconds.
 export type DecoupledTiming = {
   readonly maxStatusRequests: number;
   readonly waitBeforeFirstStatusRequest: number;
@@ -94,7 +94,7 @@ export const bankParameterSegments = (options: {
   segment('HIBPA', 3, {
     bpdVersion: bankParameterVersion,
     bank: { country: 280, bankId: options.bankCode },
-    bankName: 'Simulierte Sparkasse',
+    bankName: 'Simulierte Bank',
     maxNumTransactions: 1,
     supportedLanguages: [1],
     supportedHbciVersions: [300],
@@ -133,7 +133,7 @@ export const bankParameterSegments = (options: {
         secFunc: pushTanMethod,
         methodId: 'Decoupled',
         zkaMethod: 'Decoupled',
-        methodName: 'S-pushTAN',
+        methodName: 'pushTAN',
         tanMediaRequired: 2,
         decoupled: options.decoupled,
       }),
@@ -177,7 +177,7 @@ export const bankParameterSegments = (options: {
 ];
 
 // One HIUPD per account. An account the bank offers only MT940 for lacks
-// HKCAZ among its allowed transactions, as with some Sparkasse sub-accounts.
+// HKCAZ among its allowed transactions, as with some sub-accounts.
 export const userParameterSegments = (options: {
   readonly bankCode: string;
   readonly login: string;

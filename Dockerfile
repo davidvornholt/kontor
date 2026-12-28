@@ -3,7 +3,7 @@
 # Bun runs the CLI's TypeScript directly, so the image holds production
 # dependencies and source, without a build step. The web page is the one
 # part that is built: Next.js's standalone output, which carries the
-# dependencies it traced, also runs under Bun. prod-1 runs the image as
+# dependencies it traced, also runs under Bun. The server runs the image as
 # several users (the reader in the long-running app and web containers, the
 # sync role in the sync and login containers, the owner for migrations), so
 # every file stays root-owned and world-readable.
