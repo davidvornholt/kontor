@@ -2,7 +2,7 @@ import { Clock, Duration, Effect } from 'effect';
 import type { BankSession, Reply } from './bank-session';
 import type { Approver, CallError } from './fetch';
 
-// How `kontor login` waits for David's pushTAN approvals.
+// How `kontor login` waits for the user's pushTAN approvals.
 
 export type PollOptions = {
   readonly say: (line: string) => Effect.Effect<void>;
@@ -28,7 +28,7 @@ const changed = (
   answered: string | undefined,
 ): boolean => answered !== undefined && answered !== polled;
 
-// Polls the bank at the pace its parameters ask for until David approves,
+// Polls the bank at the pace its parameters ask for until the user approves,
 // declines, or the time runs out.
 const pollForApproval = (
   session: BankSession,
@@ -84,7 +84,7 @@ const pollForApproval = (
 
 // Another approval the bank asks for, as for the next page of statements
 // after it approved the order, gets its own prompt and polls. When a status
-// request fails, Kontor cannot tell whether David approved, so the approval
+// request fails, Kontor cannot tell whether the user approved, so the approval
 // counts as not given and blocks syncs until the next login.
 export const waitForApproval =
   (session: BankSession, options: PollOptions): Approver =>

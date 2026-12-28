@@ -68,7 +68,7 @@ describe('a first login that ends before every account is read', () => {
         );
       }
       // The bank asks for an approval for the login and for each account's
-      // statements. David gives the first two and leaves the savings
+      // statements. The user gives the first two and leaves the savings
       // account's unanswered.
       harness.bank.controls.requireApprovalForStatements(true);
       let prompts = 0;

@@ -28,15 +28,15 @@ import {
 } from './payment-steps';
 import { nowIso } from './run-support';
 
-// `kontor approve-payment`: David approved a proposal in the thread, so Kontor
+// `kontor approve-payment`: the user approved a proposal in the thread, so Kontor
 // sends the transfer. The bank checks the payee first (verification of
 // payee); payment-steps.ts decides what follows each answer. On a match the
-// bank asks David for the pushTAN, his second approval. Each proposal reaches
+// bank asks the user for the pushTAN, their second approval. Each proposal reaches
 // the bank at most once.
 
 export type ApproveOptions = {
   readonly id: string;
-  // The IBAN and amount David approved, which must be the proposal's.
+  // The IBAN and amount the user approved, which must be the proposal's.
   readonly iban: string;
   readonly amount: string;
   readonly say: (line: string) => Effect.Effect<void>;
@@ -85,7 +85,7 @@ const drop = (
 const defaultStatusRequests = 60;
 
 // Asks the bank about the pushTAN at the pace and as often as its parameters
-// allow, until David approved or declined it; undefined when the time or the
+// allow, until the user approved or declined it; undefined when the time or the
 // requests ran out. No request goes out after the deadline.
 const awaitPushTan = Effect.fnUntraced(function* (
   transfer: Transfer,
@@ -223,9 +223,9 @@ const finish = Effect.fn('finishPayment')(function* (
 // Replaced when the run records how it ended, so it stays only after a run
 // that died.
 const submittedMessage =
-  'Kontor sent this transfer and did not record how it ended. David checks his banking app; Kontor does not propose it again.';
+  'Kontor sent this transfer and did not record how it ended. The user checks their banking app; Kontor does not propose it again.';
 
-// The proposal David approved, unchanged and not yet sent.
+// The proposal the user approved, unchanged and not yet sent.
 const approvedProposal = Effect.fn('approvedProposal')(function* (
   options: ApproveOptions,
 ) {
@@ -241,7 +241,7 @@ const approvedProposal = Effect.fn('approvedProposal')(function* (
     cents.toString() !== payment.amountCents
   ) {
     return yield* new PaymentError({
-      message: `The IBAN or amount differs from payment ${payment.id}; nothing was sent. Show the proposal to David again.`,
+      message: `The IBAN or amount differs from payment ${payment.id}; nothing was sent. Show the proposal to the user again.`,
     });
   }
   return payment;
@@ -260,13 +260,13 @@ const transferSession = Effect.fn('transferSession')(function* (
   );
   if (status.approvalNeeded) {
     return yield* new PaymentError({
-      message: `Kontor's bank access needs a new approval (${status.reason}), so nothing was sent. David runs kontor login; the proposal stays open.`,
+      message: `Kontor's bank access needs a new approval (${status.reason}), so nothing was sent. The user runs kontor login; the proposal stays open.`,
     });
   }
   const stored = yield* readBankConnection();
   if (stored === undefined) {
     return yield* new PaymentError({
-      message: 'There is no bank connection yet. David runs kontor login.',
+      message: 'There is no bank connection yet. The user runs kontor login.',
     });
   }
   const session = yield* openSession(

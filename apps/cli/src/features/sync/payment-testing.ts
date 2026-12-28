@@ -44,7 +44,8 @@ export const resetPaymentBank = (): void => {
 };
 
 export const invoice: ProposalInput = {
-  invoice: 'Stadtwerke Köln, Rechnung 2026-4711 vom 1. Dezember, Mail an David',
+  invoice:
+    'Stadtwerke Köln, Rechnung 2026-4711 vom 1. Dezember, Mail vom 2. Dezember',
   payee: 'Stadtwerke Köln',
   iban: 'DE02 3705 0198 0001 8020 57',
   amount: '89.99',

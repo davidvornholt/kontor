@@ -80,7 +80,7 @@ export class StatementParseError extends Schema.TaggedError<StatementParseError>
 ) {}
 
 // `kontor login` will not try again after the bank refused the last attempt
-// until David says so, because three wrong PINs lock online banking.
+// until the user says so, because three wrong PINs lock online banking.
 export class LoginRefusedError extends Schema.TaggedError<LoginRefusedError>()(
   'LoginRefusedError',
   { message: Schema.String },

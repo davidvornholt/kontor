@@ -5,7 +5,7 @@ import { Result } from 'effect';
 // the read commands. No shell ever sees the line; Kontor splits it itself.
 
 // The commands the read-only agent door serves. Everything else, sync, login
-// and payments above all, stays with David at a terminal, the timer on
+// and payments above all, stays with the user at a terminal, the timer on
 // the server, and the payment door.
 export const doorCommands = [
   'status',

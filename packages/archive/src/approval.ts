@@ -1,12 +1,12 @@
 import { Duration, Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
 
-// Whether the bank still honours David's last pushTAN approval, worked out
+// Whether the bank still honours the user's last pushTAN approval, worked out
 // from the archive alone so `kontor status` never contacts the bank. A bank
 // asks for a new approval at least every 90 days (some every 180); Kontor
 // counts from the last approval it saw and stops syncing when the count runs
 // out, or as soon as the bank asks or refuses, so an unattended sync never
-// sends a push David did not expect and never repeats a rejected PIN. It
+// sends a push the user did not expect and never repeats a rejected PIN. It
 // stops as well after a sync that never learned how the bank answered,
 // whose PIN may have been refused.
 
@@ -90,7 +90,7 @@ const reasonFor = (
       ? facts.lastBlock.kind
       : undefined;
   // A refusal counts even before the first approval: a wrong PIN at the
-  // first login must not be retried without David saying so.
+  // first login must not be retried without the user saying so.
   if (block === 'bank_rejected') {
     return 'bank-rejected';
   }

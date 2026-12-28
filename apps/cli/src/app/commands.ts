@@ -20,7 +20,7 @@ import { paymentCommands, paymentDoorCommand } from './payment-commands';
 import { readCommands } from './read-commands';
 
 const footer =
-  'Kontor reads David’s bank accounts into an append-only archive and sends the payments David approves. Only sync, login and approve-payment talk to the bank.';
+  'Kontor reads the user’s bank accounts into an append-only archive and sends the payments the user approves. Only sync, login and approve-payment talk to the bank.';
 
 const syncCommand = defineCommand(
   {
@@ -32,7 +32,7 @@ const syncCommand = defineCommand(
   (): CommandEffect => runSync().pipe(Effect.map(reportOutcome)),
 );
 
-// How often login asks the bank whether David approved, at the least, and
+// How often login asks the bank whether the user approved, at the least, and
 // how long it waits for the approval before leaving it for the next login.
 const minPollInterval = Duration.fromInputUnsafe('2 seconds');
 const approvalTimeout = Duration.fromInputUnsafe('5 minutes');
@@ -45,9 +45,10 @@ const say = (line: string) =>
 const loginCommand = defineCommand(
   {
     name: 'login',
-    summary: 'Approve Kontor’s bank access with pushTAN (David, at a terminal)',
+    summary:
+      'Approve Kontor’s bank access with pushTAN (the user, at a terminal)',
     description:
-      'Opens a bank dialog David approves in the pushTAN app, which lets kontor sync run unattended for about 90 days, and fetches the accounts. With --history-from it also fetches older bookings, which the bank lets through only with another approval.',
+      'Opens a bank dialog the user approves in the pushTAN app, which lets kontor sync run unattended for about 90 days, and fetches the accounts. With --history-from it also fetches older bookings, which the bank lets through only with another approval.',
     flags: {
       historyFrom: flag.optionalText(
         'date',
@@ -173,7 +174,7 @@ const idleCommand = defineCommand(
 
 export const program: Program<CommandEffect> = {
   name: 'kontor',
-  summary: 'Kontor: David’s bank accounts, read and archived.',
+  summary: 'Kontor: the user’s bank accounts, read and archived.',
   footer,
   commands: [
     ...readCommands,

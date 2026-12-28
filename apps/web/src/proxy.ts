@@ -3,7 +3,7 @@ import { readSession, signInPath } from './shared/auth/auth';
 import { serverAuth } from './shared/auth/server';
 import { webSettings } from './shared/settings';
 
-// Turns away every request without David's session before any page renders.
+// Turns away every request without the user's session before any page renders.
 // Each page checks the session again before it reads the archive.
 
 const publicPaths = new Set([signInPath, '/api/healthz']);

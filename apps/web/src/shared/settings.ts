@@ -16,7 +16,7 @@ export class SettingsError extends Schema.TaggedError<SettingsError>()(
 export type WebSettings = {
   readonly databaseUrl: string;
   readonly approvalValidityDays: number;
-  // The page's own address, which GitHub sends David back to.
+  // The page's own address, which GitHub sends the user back to.
   readonly url: string;
   readonly authSecret: string;
   readonly githubClientId: string;

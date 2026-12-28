@@ -23,7 +23,7 @@ import {
 
 export const statementFormat = pgEnum('statement_format', ['camt', 'mt940']);
 
-// payment: `kontor approve-payment` sending a transfer David approved.
+// payment: `kontor approve-payment` sending a transfer the user approved.
 export const syncKind = pgEnum('sync_kind', ['sync', 'login', 'payment']);
 
 // ok: every account was read. skipped: Kontor did not contact the bank
@@ -39,7 +39,7 @@ export const syncOutcome = pgEnum('sync_outcome', [
   'error',
 ]);
 
-// approved: David completed a pushTAN approval during `kontor login`.
+// approved: the user completed a pushTAN approval during `kontor login`.
 // confirmed: `kontor login` reached the bank without being asked for one.
 // sca_requested: the bank asked for an approval that nobody gave.
 // bank_rejected: the bank refused a dialog. outcome_unclear: a request's
@@ -211,12 +211,12 @@ export const bankConnection = pgTable(
   (table) => [check('bank_connection_single_row', sql`${table.id} = 1`)],
 );
 
-// proposed: an agent proposed it and waits for David's approval; nothing
-// reached the bank. cancelled: dropped before that. submitted: David approved
+// proposed: an agent proposed it and waits for the user's approval; nothing
+// reached the bank. cancelled: dropped before that. submitted: the user approved
 // it and Kontor is talking to the bank; a payment that stays submitted
 // belongs to a run that died, and may have executed. executed: the bank
 // accepted the transfer. payee_mismatch: verification of payee did not report
-// a match, so Kontor dropped the transfer. not_executed: David declined the
+// a match, so Kontor dropped the transfer. not_executed: the user declined the
 // pushTAN, or the bank refused the transfer. outcome_unclear: the bank may
 // have executed it; check the account before proposing it again.
 export const paymentStatus = pgEnum('payment_status', [
@@ -237,7 +237,7 @@ export const payment = pgTable(
   {
     id: uuid('id').primaryKey(),
     proposedAt: timestamp('proposed_at', { withTimezone: true }).notNull(),
-    // Which invoice this pays, as the agent described it to David.
+    // Which invoice this pays, as the agent described it to the user.
     invoice: text('invoice').notNull(),
     payeeName: text('payee_name').notNull(),
     payeeIban: text('payee_iban').notNull(),
