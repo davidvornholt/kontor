@@ -66,7 +66,7 @@ describe('logins that do not go through', () => {
         );
         expect(report.outcome).toBe('ok');
         expect(said).toContain(
-          'Approve the request in your S-pushTAN app; Kontor is waiting.',
+          'Approve the request in your pushTAN app; Kontor is waiting.',
         );
       } finally {
         await own.close();

@@ -20,7 +20,7 @@ import {
   today,
 } from './run-support';
 
-// `kontor sync`, run by the timer on prod-1: reads balances and recent
+// `kontor sync`, run by the timer on the server: reads balances and recent
 // statements without anyone at hand to approve anything. It contacts the
 // bank only while the last approval is still valid and nothing since has
 // blocked syncing, so it never repeats a login the bank refused (three wrong
@@ -31,7 +31,7 @@ import {
 // same when it cannot tell how the bank answered: when a reply is lost or
 // unreadable, or the run dies before it records the answer. While another
 // sync or a login talks to the bank, it records a skipped run instead, as
-// the timer on prod-1 skips one while kontor-login runs.
+// the timer on the server skips one while kontor-login runs.
 
 const reasonText: Record<string, string> = {
   'never-approved': 'nobody has run kontor login yet',

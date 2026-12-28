@@ -9,7 +9,7 @@ import { testLogin } from '../testing/login-options';
 import { runDoor } from './commands';
 
 // The agent door against an archive filled through the simulated bank. The
-// door runs as the read-only role, as on prod-1.
+// door runs as the read-only role, as on the server.
 
 const timeoutMs = 60_000;
 

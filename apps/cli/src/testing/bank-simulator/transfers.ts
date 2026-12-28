@@ -57,7 +57,7 @@ export type HeldCheck = {
 type VopCode = 'RCVC' | 'RVMC' | 'RVNM' | 'RVNA';
 
 const notice =
-  'Wenn Sie den Auftrag trotz Abweichung freigeben, kann das Geld an einen anderen Empfänger gehen. Ihre Sparkasse haftet dann nicht.';
+  'Wenn Sie den Auftrag trotz Abweichung freigeben, kann das Geld an einen anderen Empfänger gehen. Ihre Bank haftet dann nicht.';
 
 const notApplicableReason = 'Die Empfängerbank nimmt nicht teil.';
 

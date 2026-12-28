@@ -93,7 +93,7 @@ const awaitPushTan = Effect.fnUntraced(function* (
 ) {
   const { session, options } = transfer;
   yield* options.say(
-    'Approve the transfer in your S-pushTAN app; Kontor is waiting.',
+    'Approve the transfer in your pushTAN app; Kontor is waiting.',
   );
   const timing = session.selectedTanMethod()?.decoupled;
   const wait = (seconds: number | undefined) =>

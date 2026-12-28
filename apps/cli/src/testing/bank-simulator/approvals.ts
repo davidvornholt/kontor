@@ -81,7 +81,7 @@ export const requestApproval = (
     segment('HITAN', 7, {
       tanProcess: '4',
       orderReference: reference,
-      challenge: 'Bitte bestätigen Sie den Vorgang in Ihrer S-pushTAN-App.',
+      challenge: 'Bitte bestätigen Sie den Vorgang in Ihrer pushTAN-App.',
     }),
   ];
 };

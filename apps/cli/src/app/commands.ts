@@ -45,10 +45,9 @@ const say = (line: string) =>
 const loginCommand = defineCommand(
   {
     name: 'login',
-    summary:
-      'Approve Kontor’s bank access with S-pushTAN (David, at a terminal)',
+    summary: 'Approve Kontor’s bank access with pushTAN (David, at a terminal)',
     description:
-      'Opens a bank dialog David approves in the S-pushTAN app, which lets kontor sync run unattended for about 90 days, and fetches the accounts. With --history-from it also fetches older bookings, which the bank lets through only with another approval.',
+      'Opens a bank dialog David approves in the pushTAN app, which lets kontor sync run unattended for about 90 days, and fetches the accounts. With --history-from it also fetches older bookings, which the bank lets through only with another approval.',
     flags: {
       historyFrom: flag.optionalText(
         'date',
@@ -56,7 +55,7 @@ const loginCommand = defineCommand(
       ),
       tanMedia: flag.optionalText(
         'name',
-        'The S-pushTAN device name, if the bank asks for one',
+        'The pushTAN device name, if the bank asks for one',
       ),
       retryAfterRejection: flag.switch(
         'Try again after the bank refused the last attempt',

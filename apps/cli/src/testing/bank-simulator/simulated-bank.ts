@@ -34,7 +34,7 @@ import {
   segmentAnswers,
 } from './wire';
 
-// A Sparkasse-like FinTS server on 127.0.0.1 for tests. It keeps the state a
+// A FinTS server on 127.0.0.1 for tests. It keeps the state a
 // real bank keeps between dialogs: whether a pushTAN approval is still valid
 // (90 days by default), how many wrong PINs came in a row (three lock the
 // login), approvals waiting in the app, and the transfers it executed. Tests steer it through

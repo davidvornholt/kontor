@@ -28,7 +28,7 @@ describe('ApprovalNotice', () => {
         />,
       );
       expect(markup).toContain(
-        '<code class="printer">sudo kontor-login</code> on prod-1',
+        '<code class="printer">sudo kontor-login</code> on the server',
       );
     },
   );

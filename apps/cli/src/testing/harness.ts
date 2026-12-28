@@ -25,7 +25,7 @@ import {
 // Kontor against the simulated bank and a migrated database of its own.
 // Kontor's clock and the bank's move together, so a test can let 90 days
 // pass between a login and a sync. Credentials live in files under /tmp, as
-// systemd hands them over on prod-1.
+// systemd hands them over on the server.
 
 const dayMillis = 24 * 60 * 60 * 1000;
 

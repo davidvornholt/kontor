@@ -6,7 +6,7 @@ import { Result } from 'effect';
 
 // The commands the read-only agent door serves. Everything else, sync, login
 // and payments above all, stays with David at a terminal, the timer on
-// prod-1, and the payment door.
+// the server, and the payment door.
 export const doorCommands = [
   'status',
   'accounts',

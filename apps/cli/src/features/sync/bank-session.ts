@@ -80,7 +80,7 @@ const replyOf = <A>(response: ClientResponse, value: () => A): Reply<A> => {
 };
 
 // The bank's parameters as Kontor stores them. lib-fints copies the customer
-// ID from the user parameters into every account, and at a Sparkasse that is
+// ID from the user parameters into every account, and that can be
 // the login name, which belongs in the secrets only. So the stored accounts
 // leave it out, and a session fills it in from the credentials. The bank's
 // free-form messages are not kept either. lib-fints sends neither field to
@@ -225,7 +225,7 @@ const makeSession = (client: FinTSClient) => ({
   setTanMediaName: (name: string): void => {
     client.config.tanMediaName = name;
   },
-  // Without a name, lib-fints sends "default", which a Sparkasse refuses
+  // Without a name, lib-fints sends "default", which a bank may refuse
   // with 9955 (the device name is unknown).
   needsTanMediaName: (): boolean =>
     client.config.selectedTanMethod?.tanMediaRequirement === tanMediaRequired &&

@@ -51,7 +51,7 @@ const pollForApproval = (
         ? timing.maxStatusRequests
         : defaultStatusRequests;
     yield* options.say(
-      'Approve the request in your S-pushTAN app; Kontor is waiting.',
+      'Approve the request in your pushTAN app; Kontor is waiting.',
     );
     yield* Effect.sleep(
       longer(

@@ -46,7 +46,7 @@ type Transactions = {
 };
 
 const approvalPrompt =
-  'Approve the request in your S-pushTAN app; Kontor is waiting.';
+  'Approve the request in your pushTAN app; Kontor is waiting.';
 
 describe('a first login that ends before every account is read', () => {
   it('reports no run at all before anyone logs in', async () => {
