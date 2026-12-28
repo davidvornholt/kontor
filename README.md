@@ -60,3 +60,7 @@ bun --env-file=packages/db/.env.local run check
 ```
 
 Tests run against a simulated bank (`apps/cli/src/testing/bank-simulator`), never the real one. It covers accounts and balances, CAMT and MT940, 3040 paging, the decoupled pushTAN flow with its expiry, a TAN request mid-sync, a wrong PIN, and SEPA transfers with verification of payee: a match asks for the pushTAN at once, while a close match, no match or a check that wasn't possible comes back without a TAN and executes only after HKVPA. It enforces an online transfer limit and books executed transfers, so the next sync sees them. It encodes its answers with lib-fints's own codec, so it tests how Kontor handles a bank's behaviour, not whether lib-fints speaks a real bank's dialect. The first login against the real bank is that test.
+
+## License
+
+[MIT](LICENSE) © David Vornholt
