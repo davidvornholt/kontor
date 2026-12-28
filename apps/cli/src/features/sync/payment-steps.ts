@@ -83,7 +83,9 @@ const finalAnswer = (
       drop: false,
       ending: {
         status: 'executed',
-        message: 'The bank accepted the transfer.',
+        message: response.executionConfirmed
+          ? 'The bank executed the transfer.'
+          : 'The bank accepted the transfer. It did not say that it executed it already; the next sync archives the booking.',
         payeeCheck,
         runOutcome: 'ok',
       },

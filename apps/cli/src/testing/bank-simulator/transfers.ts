@@ -22,7 +22,8 @@ import {
 // payee's bank holds for the IBAN (`SimulatedPayee`):
 //
 // - A match asks for the pushTAN straight away (3091: no HKVPA needed), and
-//   the approval executes the transfer.
+//   the approval executes the transfer. As at a real Sparkasse, the bank then
+//   only says that it received the order (0010), not that it executed it.
 // - A close match, no match, or a check that was not possible (an IBAN no
 //   payee's bank answers for) hands the result back with 3090 and no TAN.
 //   Only HKVPA with the VoP ID, sent with the identical HKCCS and HKTAN,
@@ -168,7 +169,7 @@ const execute = (
   });
   return [
     segmentAnswers(
-      [{ code: 20, text: 'Der Auftrag wurde ausgeführt.' }],
+      [{ code: 10, text: 'Der Auftrag wurde entgegengenommen.' }],
       refSegNr,
     ),
   ];
