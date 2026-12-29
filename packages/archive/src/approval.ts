@@ -56,7 +56,7 @@ export type ApprovalReason =
   // the old approval; syncs continue until the bank asks.
   | 'bank-still-accepts';
 
-// What `kontor status --json` answers; README.md says which fields /wrap relies on.
+// What `kontor status --json` answers; docs/how-it-works.md explains the fields.
 export type ApprovalStatus = {
   readonly lastSyncAt: string | null;
   readonly approvalExpiresAt: string | null;

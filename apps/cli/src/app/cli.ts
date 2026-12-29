@@ -2,6 +2,7 @@
 import process from 'node:process';
 import { Effect } from 'effect';
 import { resolve } from '../shared/command-program';
+import { errorMessage } from '../shared/database-error';
 import type { CommandEffect, Outcome } from './command-support';
 import { program } from './commands';
 import { appLayer } from './runtime';
@@ -24,7 +25,7 @@ const report = (error: {
 }): Effect.Effect<void> =>
   Effect.sync(() => {
     writeJson(process.stderr, {
-      error: { tag: error._tag, message: error.message },
+      error: { tag: error._tag, message: errorMessage(error) },
     });
     process.exitCode = invalidInputTags.has(error._tag)
       ? usageExitCode

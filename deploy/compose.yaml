@@ -1,0 +1,137 @@
+# Kontor and its own PostgreSQL. docs/setup.md is the guide; the values come
+# from .env beside this file. Each service gets only the database role,
+# credentials and network it needs:
+#
+#   docker compose run --rm migrate              creates or updates the tables
+#   docker compose run --rm kontor <command>     reads the archive
+#   docker compose run --rm kontor-bank <command>  login, sync and payments
+#   docker compose up --detach --wait web        the web page
+
+x-kontor: &kontor
+  image: ${KONTOR_IMAGE:-ghcr.io/davidvornholt/kontor:production}
+  user: ${KONTOR_USER:-1000:1000}
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: docker.io/library/postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kontor
+      POSTGRES_PASSWORD: ${KONTOR_OWNER_PASSWORD}
+      KONTOR_SYNC_PASSWORD: ${KONTOR_SYNC_PASSWORD}
+      KONTOR_READER_PASSWORD: ${KONTOR_READER_PASSWORD}
+    volumes:
+      - archive:/var/lib/postgresql
+      - ./create-roles.sql:/docker-entrypoint-initdb.d/create-roles.sql:ro
+    healthcheck:
+      # Over TCP, because the server that runs create-roles.sql on first start
+      # listens only on the socket.
+      test: ["CMD", "pg_isready", "--host=127.0.0.1", "--username=kontor"]
+      interval: 1s
+      timeout: 5s
+      retries: 60
+    networks:
+      - archive
+
+  migrate:
+    <<: *kontor
+    profiles: [cli]
+    command: ["kontor", "migrate"]
+    environment:
+      HOME: /tmp
+      DATABASE_URL: postgresql://kontor:${KONTOR_OWNER_PASSWORD}@db:5432/kontor
+    networks:
+      - archive
+
+  # Reads as kontor_reader and reaches nothing but the database.
+  kontor:
+    <<: *kontor
+    profiles: [cli]
+    entrypoint: ["kontor"]
+    command: ["help"]
+    environment:
+      HOME: /tmp
+      DATABASE_URL: postgresql://kontor_reader:${KONTOR_READER_PASSWORD}@db:5432/kontor
+      KONTOR_APPROVAL_VALIDITY_DAYS: ${KONTOR_APPROVAL_VALIDITY_DAYS:-90}
+    networks:
+      - archive
+
+  # The only service that sees the PIN.
+  kontor-bank:
+    <<: *kontor
+    profiles: [cli]
+    entrypoint: ["kontor"]
+    command: ["help"]
+    environment:
+      HOME: /tmp
+      DATABASE_URL: postgresql://kontor_sync:${KONTOR_SYNC_PASSWORD}@db:5432/kontor
+      KONTOR_APPROVAL_VALIDITY_DAYS: ${KONTOR_APPROVAL_VALIDITY_DAYS:-90}
+      KONTOR_FINTS_URL: ${KONTOR_FINTS_URL}
+      KONTOR_FINTS_BANK_CODE: ${KONTOR_FINTS_BANK_CODE}
+      KONTOR_FINTS_LOGIN_FILE: /run/credentials/login
+      KONTOR_FINTS_PIN_FILE: /run/credentials/pin
+      KONTOR_FINTS_PRODUCT_ID_FILE: /run/credentials/product-id
+    volumes:
+      - type: bind
+        source: ${KONTOR_CREDENTIALS:-./credentials}/bank
+        target: /run/credentials
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - archive
+      - internet
+
+  web:
+    <<: *kontor
+    profiles: [web]
+    command: ["kontor-web"]
+    restart: unless-stopped
+    environment:
+      HOME: /tmp
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      DATABASE_URL: postgresql://kontor_reader:${KONTOR_READER_PASSWORD}@db:5432/kontor
+      KONTOR_APPROVAL_VALIDITY_DAYS: ${KONTOR_APPROVAL_VALIDITY_DAYS:-90}
+      KONTOR_WEB_URL: ${KONTOR_WEB_URL:-http://localhost:3000}
+      KONTOR_WEB_GITHUB_CLIENT_ID: ${KONTOR_WEB_GITHUB_CLIENT_ID:-}
+      KONTOR_WEB_GITHUB_ACCOUNT_ID: ${KONTOR_WEB_GITHUB_ACCOUNT_ID:-}
+      KONTOR_WEB_GITHUB_CLIENT_SECRET_FILE: /run/credentials/github-client-secret
+      KONTOR_WEB_AUTH_SECRET_FILE: /run/credentials/auth-secret
+    volumes:
+      - type: bind
+        source: ./credentials/web
+        target: /run/credentials
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - 127.0.0.1:3000:3000
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--output-document=-", "http://127.0.0.1:3000/api/healthz"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    networks:
+      - archive
+      - internet
+
+networks:
+  # Has no way out, so what only reads the archive can't send it anywhere.
+  archive:
+    internal: true
+  internet:
+
+volumes:
+  archive:

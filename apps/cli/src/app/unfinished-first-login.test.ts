@@ -9,8 +9,8 @@ import { runDoor } from './commands';
 // A first login that ends before it has read every account. Kontor keeps what
 // it read, so a Kontor that has never synced (`lastSyncAt` null) can still
 // hold bookings. `lastSyncOutcome` stays null only until Kontor records its
-// first run, whatever the outcome, which is how /wrap tells a Kontor nobody
-// has logged in to from one that waits for an approval.
+// first run, whatever the outcome, which tells a Kontor nobody has logged in
+// to from one that waits for an approval.
 
 const timeoutMs = 60_000;
 

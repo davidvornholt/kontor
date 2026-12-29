@@ -1,0 +1,23 @@
+# Adds the simulated bank to ../compose.yaml and points Kontor at it.
+services:
+  bank:
+    build:
+      context: ..
+      dockerfile: deploy/simulated-bank/Dockerfile
+    init: true
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8080"]
+      interval: 1s
+      timeout: 5s
+      retries: 30
+    networks:
+      - archive
+
+  # Kontor speaks plain HTTP only to its own machine, so it shares the
+  # simulated bank's network, where the bank is 127.0.0.1.
+  kontor-bank:
+    networks: !reset null
+    network_mode: service:bank
+    depends_on:
+      bank:
+        condition: service_healthy

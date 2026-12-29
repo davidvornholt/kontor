@@ -1,0 +1,8 @@
+# Only what the simulated bank runs.
+*
+!package.json
+!bun.lock
+!apps/*/package.json
+!apps/cli/src
+!packages/*/package.json
+!packages/*/src
