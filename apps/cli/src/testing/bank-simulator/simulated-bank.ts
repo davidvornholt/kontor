@@ -287,7 +287,7 @@ export const startSimulatedBank = (options: SimulatedBankOptions) => {
   const state = createBankState(options);
   const server = Bun.serve({
     hostname: '127.0.0.1',
-    port: 0,
+    port: options.port ?? 0,
     fetch: async (request) => {
       const message = decodeRequest(await request.text());
       if (failsUnheard(state, message)) {

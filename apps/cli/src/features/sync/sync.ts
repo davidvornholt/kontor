@@ -110,6 +110,18 @@ const syncHoldingBankLock = Effect.fn('syncHoldingBankLock')(function* (
     });
   }
   const session = opened.success;
+  // openSession starts from nothing when the stored parameters belong to
+  // another bank code. Such a session knows no accounts, so the sync would
+  // read none, succeed, and replace the stored parameters with empty ones.
+  if (session.selectedTanMethod() === undefined) {
+    return yield* recordWithoutBank({
+      id,
+      startedAt,
+      outcome: 'error',
+      message:
+        'Kontor did not contact the bank: the last login was for another bank code. Correct KONTOR_FINTS_BANK_CODE, or run kontor login if you changed banks.',
+    });
+  }
   if (session.needsTanMediaName()) {
     return yield* recordWithoutBank({
       id,

@@ -28,6 +28,8 @@ export type SimulatedBankOptions = {
   readonly approvalValidityDays?: number;
   readonly decoupled?: DecoupledTiming;
   readonly payees?: ReadonlyArray<SimulatedPayee>;
+  // A free port when unset.
+  readonly port?: number;
 };
 
 export type LoggedMessage = {

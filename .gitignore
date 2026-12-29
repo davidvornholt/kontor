@@ -32,3 +32,7 @@ config/dev.local.yaml
 
 # Deliberately not ignored: sync-standards.lock. Consumers commit their lock —
 # it is the drift baseline that `standards check` verifies against.
+
+# A Kontor of your own, set up as docs/setup.md describes.
+/deploy/.env
+/deploy/credentials/

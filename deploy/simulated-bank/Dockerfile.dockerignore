@@ -1,0 +1,12 @@
+# The workspaces, without what a developer's checkout adds to them.
+*
+!package.json
+!bun.lock
+!apps
+!packages
+**/node_modules
+**/.next
+**/.turbo
+**/.env.local
+**/test-results
+**/playwright-report
