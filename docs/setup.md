@@ -210,16 +210,16 @@ mkdir -p -m 700 ~/kontor-backups
   > ~/kontor-backups/"kontor-$(date +%F-%H%M%S).dump")
 ```
 
-The file holds all your bookings, so store it as carefully as the PIN, and keep a copy on another computer. To restore it on a new computer, create the configuration as above, and then, instead of the first login:
+The file holds all your bookings, so store it as carefully as the PIN, and keep a copy on another computer. To restore it on a new computer, create the configuration as above, but skip "Log in for the first time" and run this into the empty database:
 
 ```sh
 docker compose up --detach --wait db
 docker compose exec -T db pg_restore --username=kontor --dbname=kontor --exit-on-error < ~/kontor-backups/<file>
 docker compose run --rm migrate
-docker compose run --rm kontor-bank payments
+docker compose exec -T db psql --username=kontor --command="update payment set status = 'cancelled', finished_at = now() where status = 'proposed'"
 ```
 
-The last command lists the payments as they were at the time of the backup. One that says `proposed` may have been paid since, and Kontor would send it again. Compare each with your banking app, and drop those you no longer want with `cancel-payment --id <id>`.
+The last command drops every payment that was still waiting for approval when you made the backup. It may have been paid since, and Kontor would send it again.
 
 To update Kontor, make a backup, then:
 
