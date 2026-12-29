@@ -207,15 +207,19 @@ The archive can hold bookings your bank no longer gives out, so back it up:
 ```sh
 mkdir -p -m 700 ~/kontor-backups
 (umask 077; docker compose exec -T db pg_dump --username=kontor --format=custom kontor \
-  > ~/kontor-backups/"kontor-$(date +%F-%H%M).dump")
+  > ~/kontor-backups/"kontor-$(date +%F-%H%M%S).dump")
 ```
 
-The file holds all your bookings, so store it as carefully as the PIN, and keep a copy on another computer. To restore it on a new computer, create the configuration as above, and then, instead of `migrate` and the first login:
+The file holds all your bookings, so store it as carefully as the PIN, and keep a copy on another computer. To restore it on a new computer, create the configuration as above, and then, instead of the first login:
 
 ```sh
 docker compose up --detach --wait db
 docker compose exec -T db pg_restore --username=kontor --dbname=kontor --exit-on-error < ~/kontor-backups/<file>
+docker compose run --rm migrate
+docker compose run --rm kontor-bank payments
 ```
+
+The last command lists the payments as they were at the time of the backup. One that says `proposed` may have been paid since, and Kontor would send it again. Compare each with your banking app, and drop those you no longer want with `cancel-payment --id <id>`.
 
 To update Kontor, make a backup, then:
 
