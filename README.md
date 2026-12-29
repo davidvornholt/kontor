@@ -74,7 +74,13 @@ bunx turbo run lint check-types test build
 
 The browser tests also need Chromium: run `bunx playwright install --with-deps chromium` in `apps/web`, then `bun run test:browser`.
 
-The `just` recipes and `bun run check` are for me: they decrypt files with my key and check this repository's GitHub settings.
+I use the same checks through these commands, which work only for me, because they decrypt files with my key and check this repository's GitHub settings:
+
+```sh
+just dev-env-generate
+just dev-db-start
+bun --env-file=packages/db/.env.local run check
+```
 
 ## License
 
