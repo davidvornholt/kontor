@@ -25,7 +25,7 @@ const footer =
 const syncCommand = defineCommand(
   {
     name: 'sync',
-    summary: 'Archive balances and recent bookings (run by the timer)',
+    summary: 'Archive balances and recent bookings (run this on a schedule)',
     description: `Archives balances and the bookings from ${overlapDays} days before each account’s latest archived booking, reaching back at most ${exemptionDays} days. Contacts the bank only while the last pushTAN approval is valid and nothing since has blocked syncing; otherwise records a skipped run.`,
     flags: {},
   },

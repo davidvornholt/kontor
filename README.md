@@ -42,8 +42,8 @@ For the simulated bank, only Git, Docker and an x86-64 computer; on ARM, such as
 | What | Where it comes from |
 | --- | --- |
 | A bank account with FinTS access and an approval app | Your bank. Some switch FinTS on only when you ask, and some don't offer it. |
-| The bank's FinTS address and bank code (BLZ) | Your bank, or the bank list you can get once you're registered (next row) |
-| A FinTS product registration number | You [register with the German banks' association](https://www.fints.org/de/hersteller/produktregistrierung) by e-mail, with your address and a name for the product. The form is made for companies. It's currently free and usually takes 10 to 15 working days. Kontor doesn't come with one. |
+| The bank's FinTS address and bank code (BLZ) | Your bank, or the association's bank list, which only registered users get (next row) |
+| A FinTS product registration number | You [register with the German banks' association](https://www.fints.org/de/hersteller/produktregistrierung) by e-mail, with your contact details, a website and a name for the product. The form is made for companies. It's [currently free](https://www.fints.org/de/hersteller/faq-produktregistrierung) and usually takes 10 to 15 working days. Kontor doesn't come with one. |
 | Your online banking login name and PIN | You store them in files on your server. Anyone who can read them can see your accounts. |
 | A computer that is always on, with Docker | You. You also schedule the syncs and look after updates and backups. |
 | Your approval in the bank's app about every 90 days | You, at a terminal. Until then, syncs pause. |
@@ -78,7 +78,7 @@ export DATABASE_URL=postgresql://kontor:kontor@127.0.0.1:15435/kontor_dev
 bunx turbo run lint check-types test build
 ```
 
-The browser tests also need Chromium: run `bunx playwright install --with-deps chromium` in `apps/web`, then `bun run test:browser`. The first command also installs system packages, so it needs `sudo`.
+The browser tests also need Chromium: run `bunx playwright install --with-deps chromium` in `apps/web`, then `bun run test:browser`. The first command also installs system packages, so it needs `sudo`. The tests print a warning about `next start` and `output: standalone`, which you can ignore.
 
 `docker rm --force --volumes kontor-dev` removes the database again.
 

@@ -107,14 +107,28 @@ docker compose run --rm kontor-bank approve-payment \
   --id <the id> --iban DE02370501980001802057 --amount 89.99
 ```
 
-The bank compares the payee's name with the IBAN's owner, asks for the approval in the app, which it again gives itself, and the payment ends as `"status": "executed"`. Its `message` adds that the bank accepted the transfer without saying that it has executed it already, as a real bank may. The next sync archives the booking:
+The bank compares the payee's name with the IBAN's owner, asks for the approval in the app, which it again gives itself, and the payment ends as `"status": "executed"`. Its `message` adds that the bank accepted the transfer without saying that it has executed it already, as a real bank may. The German `notice` comes with every name check at the simulated bank, even a successful one, and says that if you approve although the name doesn't match, your bank isn't liable. Here the name matched (`"result": "match"`). The next sync archives the booking:
 
 ```sh
 docker compose run --rm kontor-bank sync
 docker compose run --rm kontor transactions --text 'Rechnung 4711'
 ```
 
-If you propose a payment to another name at the same IBAN, the bank reports a mismatch and Kontor drops the payment. That ends as `payee_mismatch`, and nothing is paid.
+Now try a payee whose name doesn't belong to the IBAN:
+
+```sh
+docker compose run --rm kontor-bank propose-payment \
+  --invoice 'Invoice with a wrong name' \
+  --payee 'Max Mustermann' \
+  --iban DE02370501980001802057 \
+  --amount 12.50 \
+  --reference 'Rechnung 4712' \
+  --from DE15370501980001234567
+docker compose run --rm kontor-bank approve-payment \
+  --id <the id> --iban DE02370501980001802057 --amount 12.50
+```
+
+The bank reports the mismatch and Kontor drops the payment. It ends as `payee_mismatch`, and nothing is paid.
 
 ### Clean up
 
@@ -129,8 +143,8 @@ This deletes the simulated archive and stops the simulated bank. The bank keeps 
 ### Before you start
 
 1. **Check that your bank fits.** It must offer FinTS with PIN and TAN for private customers, and a way to approve logins and payments in an app without typing a number. A TAN is the one-time number that banks used to ask for. The method without a number is usually called pushTAN, and in FinTS it's a "decoupled" TAN method. If FinTS or "HBCI/FinTS" has to be switched on for your account, do that in your online banking or ask the bank.
-2. **Register for a product number.** German banks answer only registered FinTS programs. Download the form from the [registration page](https://www.fints.org/de/hersteller/produktregistrierung) (in German) and send it in by e-mail. It's currently free and usually takes 10 to 15 working days. The form is made for companies, and the pages don't say how a private person fills it in. It asks for a company, which it describes as the owner of the product, and for a contact with postal address, phone number, e-mail address and website, a product name, and a category such as desktop software or web server. No category fits a command line on your own server exactly. If you aren't sure what to enter, ask at the address on the form. Agree to join the "FinTS-Verteiler", because that mailing list sends you the bank list for step 3.
-3. **Get your bank's FinTS address and bank code.** The address starts with `https://`. Ask your bank, or look in the bank list from step 2. The bank code (Bankleitzahl, BLZ) has eight digits, and in a German IBAN it is the part from the 5th to the 12th character.
+2. **Register for a product number.** German banks answer only registered FinTS programs. Download the form from the [registration page](https://www.fints.org/de/hersteller/produktregistrierung) (in German) and send it in by e-mail. It's [currently free](https://www.fints.org/de/hersteller/faq-produktregistrierung) and usually takes 10 to 15 working days. The form is made for companies, and the pages don't say how a private person fills it in. It asks for a company, which it describes as the owner of the product, and for a contact with postal address, phone number, e-mail address and website, a product name, and a category such as desktop software or web server. No category fits a command line on your own server exactly. If you aren't sure what to enter, ask at the address on the form. Agree to join the "FinTS-Verteiler", the mailing list that sends out the bank list whenever it changes.
+3. **Get your bank's FinTS address and bank code.** The address starts with `https://`. Ask your bank, or look in the bank list, the "FinTS-Bankenliste". Only registered users get it, so if it hasn't come with your number, ask for it at the address on the form. The bank code (Bankleitzahl, BLZ) has eight digits, and in a German IBAN it is the part from the 5th to the 12th character.
 4. **Choose a computer that is always on,** with Git and Docker. The PIN will be stored on it in a readable file, so nobody else should have access to it. Anyone who may run Docker commands there can read the PIN too.
 
 ### Create the configuration
