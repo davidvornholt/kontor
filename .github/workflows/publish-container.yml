@@ -58,6 +58,9 @@ jobs:
           DATABASE_URL: postgresql://app:app@127.0.0.1:5432/app
         run: bash apps/cli/scripts/container-smoke.sh kontor:pull-request
 
+      - name: Follow the setup guide against the simulated bank
+        run: bash apps/cli/scripts/setup-smoke.sh kontor:pull-request
+
   gate:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
