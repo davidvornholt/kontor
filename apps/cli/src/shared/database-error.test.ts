@@ -33,9 +33,9 @@ describe('errorMessage', () => {
   });
 
   it('names what the role may not do', async () => {
-    expect(errorMessage(await failure('select * from payment'))).toContain(
-      'permission denied for table payment',
-    );
+    const message = errorMessage(await failure('select * from payment'));
+    expect(message).toContain('permission denied for table payment');
+    expect(message).toContain('kontor-bank');
   });
 
   it('leaves every other error as it is', () => {

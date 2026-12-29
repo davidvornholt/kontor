@@ -7,9 +7,9 @@ const refused = () =>
 
 describe('callFailure', () => {
   it('counts a refused connection as never reaching the bank', () => {
-    expect(callFailure('Balance request failed', refused())._tag).toBe(
-      'BankUnreachableError',
-    );
+    const failure = callFailure('Balance request failed', refused());
+    expect(failure._tag).toBe('BankUnreachableError');
+    expect(failure.message).toContain('Check KONTOR_FINTS_URL');
   });
 
   // The transfer steps throw lib-fints's own error, with the connection's
