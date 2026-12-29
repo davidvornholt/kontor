@@ -27,6 +27,8 @@ The simulated bank runs in a container of its own. It has a current and a saving
 
 ### Install
 
+If you've already run the README's commands, stay in `deploy` and go on with the `sync` command below.
+
 ```sh
 git clone https://github.com/davidvornholt/kontor.git
 cd kontor/deploy
@@ -136,7 +138,7 @@ The bank reports the mismatch and Kontor drops the payment. It ends as `payee_mi
 docker compose --profile '*' down --volumes
 ```
 
-This deletes the simulated archive and stops the simulated bank. The bank keeps its state only in memory, so when its container restarts, such as after a reboot, it has forgotten your approval and your payments. Clean up and start again from `migrate` then.
+This deletes the simulated archive and stops the simulated bank. If you don't want to go on with Kontor, add `--rmi all` to delete the downloaded images too, about 1.5 GB. The bank keeps its state only in memory, so when its container restarts, such as after a reboot, it has forgotten your approval and your payments. Clean up and start again from `migrate` then.
 
 ## Part 2: Your own bank
 
