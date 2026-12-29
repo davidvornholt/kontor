@@ -129,7 +129,7 @@ This deletes the simulated archive and stops the simulated bank. The bank keeps 
 ### Before you start
 
 1. **Check that your bank fits.** It must offer FinTS with PIN and TAN for private customers, and a way to approve logins and payments in an app without typing a number. A TAN is the one-time number that banks used to ask for. The method without a number is usually called pushTAN, and in FinTS it's a "decoupled" TAN method. If FinTS or "HBCI/FinTS" has to be switched on for your account, do that in your online banking or ask the bank.
-2. **Register for a product number.** German banks answer only registered FinTS programs. Download the form from the [registration page](https://www.fints.org/de/hersteller/produktregistrierung) (in German) and send it in by e-mail. It's free and usually takes 10 to 15 working days. The form is made for companies, and the pages don't say how a private person fills it in. It asks for a company, which it describes as the owner of the product, and for a contact with postal address, phone number, e-mail address and website, a product name, and a category such as desktop software or web server. No category fits a command line on your own server exactly. If you aren't sure what to enter, ask at the address on the form. Agree to join the "FinTS-Verteiler", because that mailing list sends you the bank list for step 3.
+2. **Register for a product number.** German banks answer only registered FinTS programs. Download the form from the [registration page](https://www.fints.org/de/hersteller/produktregistrierung) (in German) and send it in by e-mail. It's currently free and usually takes 10 to 15 working days. The form is made for companies, and the pages don't say how a private person fills it in. It asks for a company, which it describes as the owner of the product, and for a contact with postal address, phone number, e-mail address and website, a product name, and a category such as desktop software or web server. No category fits a command line on your own server exactly. If you aren't sure what to enter, ask at the address on the form. Agree to join the "FinTS-Verteiler", because that mailing list sends you the bank list for step 3.
 3. **Get your bank's FinTS address and bank code.** The address starts with `https://`. Ask your bank, or look in the bank list from step 2. The bank code (Bankleitzahl, BLZ) has eight digits, and in a German IBAN it is the part from the 5th to the 12th character.
 4. **Choose a computer that is always on,** with Git and Docker. The PIN will be stored on it in a readable file, so nobody else should have access to it. Anyone who may run Docker commands there can read the PIN too.
 
@@ -180,6 +180,7 @@ Have your phone ready: you have five minutes to approve. The command ends with `
 
 - **The bank refused the login (`bank_rejected`).** Don't just try again, because three wrong PINs in a row lock your online banking. Check your login name and PIN on the bank's website, correct the file in `credentials/bank`, and run `login --retry-after-rejection`.
 - **The bank lists several TAN devices,** which are the phones or other devices you set up for approvals. Run `login --tan-media '<name>'` with the one that should receive the approvals.
+- **The request never reached the bank.** Check `KONTOR_FINTS_URL` in `.env` and the computer's internet connection, and run `login` again.
 - **The bank offers no decoupled TAN method,** so no approval in an app without a number. Kontor doesn't work with this account.
 
 `login --history-from 2025-01-01` fetches older bookings. How far back a bank goes differs.
@@ -198,7 +199,7 @@ Check now and then how it's doing:
 docker compose run --rm kontor status
 ```
 
-When `approvalNeeded` is true, syncs pause until you run `docker compose run --rm kontor-bank login` again. That happens about every 90 days, or earlier if the bank asks. Kontor doesn't notify you. If your bank accepts an approval for longer, set `KONTOR_APPROVAL_VALIDITY_DAYS` in `.env` to at most 180.
+When `approvalNeeded` is true, syncs pause until you run `docker compose run --rm kontor-bank login` again. That happens about every 90 days, or earlier if the bank asks. Kontor doesn't notify you, and a sync that is paused still exits with 0, so a monitor has to check `approvalNeeded` and `lastSyncAt` in this answer instead. If your bank accepts an approval for longer, set `KONTOR_APPROVAL_VALIDITY_DAYS` in `.env` to at most 180.
 
 ### Back up and update
 
@@ -302,10 +303,10 @@ Connect once by hand, because SSH asks whether you trust the server. `kontor bal
 
 **Payments** need a second key, because whoever holds it can approve payments as well as propose them. Kontor can't tell whether you or the agent ran `approve-payment`, so set this up only for an agent you trust to ask you first. Your bank may execute a payment it considers low-risk without asking in its app, and then this key alone moves the money. Repeat the steps with a key named `kontor-pay`, the ending `kontor-bank payment-door` instead of `kontor door`, and a script named `kontor-pay` that uses this key.
 
-The folder [`apps/cli/skills/kontor`](../apps/cli/skills/kontor) holds the instructions I give my agents, in the skill format that Claude Code and others read. They expect the scripts `kontor`, `kontor-pay` and `kontor-login` from above, and for matching purchases to order e-mails, my mail tool [pim](https://github.com/davidvornholt/pim), which is optional.
+The folder [`apps/cli/skills/kontor`](../apps/cli/skills/kontor) holds the instructions I give my agents, in the skill format that Claude Code and others read. They expect the scripts `kontor`, `kontor-pay` and `kontor-login` from above. The error `DoorUnavailable` they mention comes from my own script; with yours, SSH's own error says that the server can't be reached. For matching purchases to order e-mails, they use my mail tool [pim](https://github.com/davidvornholt/pim), which is optional.
 
 ## Command reference
 
 `docker compose run --rm kontor help` lists the commands. These run with `kontor`: `status`, `accounts`, `balances`, `transactions` and `totals`. These need `kontor-bank`: `login`, `sync`, `propose-payment`, `payments`, `approve-payment` and `cancel-payment`.
 
-A command exits with 0 when it worked, with 1 when it failed and with 2 when its arguments were wrong. Errors are JSON with a `message`. `login` needs a terminal, so it doesn't work in a script or a scheduled job.
+A command exits with 0 when it worked, which includes a sync that was skipped or needs your approval (its `outcome` says so), with 1 when it failed and with 2 when its arguments were wrong. Errors are JSON with a `message`. `login` needs a terminal, so it doesn't work in a script or a scheduled job.

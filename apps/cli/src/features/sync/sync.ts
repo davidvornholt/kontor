@@ -34,7 +34,7 @@ import {
 // the timer on the server skips one while kontor-login runs.
 
 const reasonText: Record<string, string> = {
-  'never-approved': 'nobody has run kontor login yet',
+  'never-approved': 'no kontor login has succeeded yet',
   expired: 'the last pushTAN approval has run out',
   'bank-asked': 'the bank asked for a new pushTAN approval',
   'bank-rejected': 'the bank refused the last attempt',

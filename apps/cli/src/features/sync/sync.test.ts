@@ -47,7 +47,7 @@ describe('the first login and everyday syncs', () => {
   it('skips syncs before the first login without contacting the bank', async () => {
     const report = await harness.run(runSync());
     expect(report.outcome).toBe('skipped');
-    expect(report.message).toContain('nobody has run kontor login yet');
+    expect(report.message).toContain('no kontor login has succeeded yet');
     expect(bankMessages()).toBe(0);
     expect(await status()).toMatchObject({
       lastSyncAt: null,

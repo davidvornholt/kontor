@@ -65,7 +65,9 @@ export const callFailure = (message: string, cause: unknown): CallFailure => {
   }
   const connection = connectionError(cause);
   if ('code' in connection && notSentCodes.has(connection.code)) {
-    return new BankUnreachableError({ message });
+    return new BankUnreachableError({
+      message: `${message} (This request never reached the bank. Check KONTOR_FINTS_URL and the internet connection.)`,
+    });
   }
   if (decodedReplyErrors.some((start) => cause.message.startsWith(start))) {
     return new BankReplyError({ message });
