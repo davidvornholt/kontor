@@ -18,7 +18,7 @@ I built Kontor for myself and run it on my own server. It may suit you if
 - you run your own server or an always-on computer, and are comfortable with Docker and a terminal, and
 - you want the raw data and a command line, not budgets, categories or charts.
 
-It serves one person. I've only used it with one bank, a Sparkasse. There are no releases, `main` can change at any time, and I can't promise to help.
+It serves one person. I've only used it with one bank. There are no releases, `main` can change at any time, and I can't promise to help.
 
 ## Try it without a bank
 

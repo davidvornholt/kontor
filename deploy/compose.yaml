@@ -54,7 +54,7 @@ services:
     networks:
       - archive
 
-  # Reads as kontor_reader and reaches nothing but the database.
+  # Reads as kontor_reader and has no route to the internet.
   kontor:
     <<: *kontor
     profiles: [cli]
@@ -128,7 +128,8 @@ services:
       - internet
 
 networks:
-  # Has no way out, so what only reads the archive can't send it anywhere.
+  # Has no route to the internet. The web page and the bank service get one
+  # through the other network, for the GitHub sign-in and the bank.
   archive:
     internal: true
   internet:

@@ -135,7 +135,7 @@ This deletes the simulated archive and stops the simulated bank. The bank keeps 
 
 ### Create the configuration
 
-If you did part 1 in this checkout, clean it up first as described there. On a new computer, clone the repository as in part 1 and go to `kontor/deploy`, but don't copy the example `.env`.
+If you did part 1 in this checkout, clean it up first as described there, and then delete its configuration with `rm .env`. On a new computer, clone the repository as in part 1 and go to `kontor/deploy`, but don't copy the example `.env`.
 
 This writes a new `.env` with random database passwords. Replace the two values in angle brackets before you run it:
 
@@ -205,14 +205,16 @@ When `approvalNeeded` is true, syncs pause until you run `docker compose run --r
 The archive can hold bookings your bank no longer gives out, so back it up:
 
 ```sh
-docker compose exec -T db pg_dump --username=kontor --format=custom kontor > kontor.dump
+mkdir -p -m 700 ~/kontor-backups
+(umask 077; docker compose exec -T db pg_dump --username=kontor --format=custom kontor \
+  > ~/kontor-backups/"kontor-$(date +%F-%H%M).dump")
 ```
 
-The file holds all your bookings, so store it as carefully as the PIN. To restore it on a new computer, create the configuration as above, and then, instead of `migrate`:
+The file holds all your bookings, so store it as carefully as the PIN, and keep a copy on another computer. To restore it on a new computer, create the configuration as above, and then, instead of `migrate`:
 
 ```sh
 docker compose up --detach --wait db
-docker compose exec -T db pg_restore --username=kontor --dbname=kontor --exit-on-error < kontor.dump
+docker compose exec -T db pg_restore --username=kontor --dbname=kontor --exit-on-error < ~/kontor-backups/<file>
 ```
 
 To update Kontor, make a backup, then:
@@ -223,7 +225,7 @@ docker compose pull db migrate
 docker compose run --rm migrate
 ```
 
-If the web page runs, start it again with `docker compose up --detach --wait web`. The published image follows `main`. To stay on one version, set `KONTOR_IMAGE=ghcr.io/davidvornholt/kontor:<full commit hash>` in `.env` and check out the same commit.
+If you build the image yourself, run `docker compose pull db` and `docker build --pull --tag kontor:local ..` instead of the second command. If the web page runs, start it again with `docker compose up --detach --wait web`. The published image follows `main`. To stay on one version, set `KONTOR_IMAGE=ghcr.io/davidvornholt/kontor:<full commit hash>` in `.env` and check out the same commit.
 
 ## The web page
 
@@ -293,7 +295,7 @@ exec ssh -T -o IdentitiesOnly=yes -i ~/.ssh/kontor-agent you@server "$line"
 
 Connect once by hand, because SSH asks whether you trust the server. `kontor balances` now works there, while `kontor sync` is refused.
 
-**Payments** need a second key, because whoever holds it can approve payments as well as propose them. Kontor can't tell whether you or the agent ran `approve-payment`, so set this up only for an agent you trust to ask you first. Repeat the steps with a key named `kontor-pay`, the ending `kontor-bank payment-door` instead of `kontor door`, and a script named `kontor-pay` that uses this key.
+**Payments** need a second key, because whoever holds it can approve payments as well as propose them. Kontor can't tell whether you or the agent ran `approve-payment`, so set this up only for an agent you trust to ask you first. Your bank may execute a payment it considers low-risk without asking in its app, and then this key alone moves the money. Repeat the steps with a key named `kontor-pay`, the ending `kontor-bank payment-door` instead of `kontor door`, and a script named `kontor-pay` that uses this key.
 
 The folder [`apps/cli/skills/kontor`](../apps/cli/skills/kontor) holds the instructions I give my agents, in the skill format that Claude Code and others read. They expect the scripts `kontor`, `kontor-pay` and `kontor-login` from above, and for matching purchases to order e-mails, my mail tool [pim](https://github.com/davidvornholt/pim), which is optional.
 
