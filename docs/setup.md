@@ -19,7 +19,7 @@ Everything runs from the folder `deploy`. Its `compose.yaml` describes the conta
 | `kontor-bank` | Logs in, syncs and pays; the only one that sees your PIN | Yes |
 | `web` | Serves the web page | No |
 
-You run a command as `docker compose run --rm <service> <command>`. Compose starts the database by itself when a command needs it.
+You run a command as `docker compose run --rm <service> <command>`. Compose starts the database by itself when a command needs it. Kontor's own messages name only the command: `kontor login` in a message means `docker compose run --rm kontor-bank login` here.
 
 ## Part 1: The simulated bank
 
@@ -107,11 +107,11 @@ docker compose run --rm kontor-bank approve-payment \
   --id <the id> --iban DE02370501980001802057 --amount 89.99
 ```
 
-The bank compares the payee's name with the IBAN's owner, asks for the approval in the app, which it again gives itself, and the payment ends as `"status": "executed"`. The next sync archives it:
+The bank compares the payee's name with the IBAN's owner, asks for the approval in the app, which it again gives itself, and the payment ends as `"status": "executed"`. Its `message` adds that the bank accepted the transfer without saying that it has executed it already, as a real bank may. The next sync archives the booking:
 
 ```sh
 docker compose run --rm kontor-bank sync
-docker compose run --rm kontor transactions --text 4711
+docker compose run --rm kontor transactions --text 'Rechnung 4711'
 ```
 
 If you propose a payment to another name at the same IBAN, the bank reports a mismatch and Kontor drops the payment. That ends as `payee_mismatch`, and nothing is paid.
@@ -128,9 +128,9 @@ This deletes the simulated archive and stops the simulated bank. The bank keeps 
 
 ### Before you start
 
-1. **Check that your bank fits.** It must offer FinTS with PIN and TAN for private customers, and an approval method you confirm in an app without typing a number, usually called pushTAN. If FinTS or "HBCI/FinTS" has to be switched on for your account, do that in your online banking or ask the bank.
-2. **Register for a product number.** German banks answer only registered FinTS programs. Download the form from the [registration page](https://www.fints.org/de/hersteller/produktregistrierung) (in German) and send it in by e-mail. It asks for your name and contact details, and for a product name and category. It's free and usually takes 10 to 15 working days. The pages don't say whether they accept private people, so expect that they might ask.
-3. **Get your bank's FinTS address and bank code.** The address starts with `https://`. Ask your bank, or look in the bank list that you can get by e-mail once you're registered. The bank code (Bankleitzahl, BLZ) has eight digits, and in a German IBAN it is the part from the 5th to the 12th character.
+1. **Check that your bank fits.** It must offer FinTS with PIN and TAN for private customers, and a way to approve logins and payments in an app without typing a number. A TAN is the one-time number that banks used to ask for. The method without a number is usually called pushTAN, and in FinTS it's a "decoupled" TAN method. If FinTS or "HBCI/FinTS" has to be switched on for your account, do that in your online banking or ask the bank.
+2. **Register for a product number.** German banks answer only registered FinTS programs. Download the form from the [registration page](https://www.fints.org/de/hersteller/produktregistrierung) (in German) and send it in by e-mail. It's free and usually takes 10 to 15 working days. The form is made for companies, and the pages don't say how a private person fills it in. It asks for a company, which it describes as the owner of the product, and for a contact with postal address, phone number, e-mail address and website, a product name, and a category such as desktop software or web server. No category fits a command line on your own server exactly. If you aren't sure what to enter, ask at the address on the form. Agree to join the "FinTS-Verteiler", because that mailing list sends you the bank list for step 3.
+3. **Get your bank's FinTS address and bank code.** The address starts with `https://`. Ask your bank, or look in the bank list from step 2. The bank code (Bankleitzahl, BLZ) has eight digits, and in a German IBAN it is the part from the 5th to the 12th character.
 4. **Choose a computer that is always on,** with Git and Docker. The PIN will be stored on it in a readable file, so nobody else should have access to it. Anyone who may run Docker commands there can read the PIN too.
 
 ### Create the configuration
@@ -179,8 +179,8 @@ docker compose run --rm kontor-bank login
 Have your phone ready: you have five minutes to approve. The command ends with `"outcome": "ok"` and the number of accounts it read. Otherwise its `message` says what happened:
 
 - **The bank refused the login (`bank_rejected`).** Don't just try again, because three wrong PINs in a row lock your online banking. Check your login name and PIN on the bank's website, correct the file in `credentials/bank`, and run `login --retry-after-rejection`.
-- **The bank lists several TAN devices.** Run `login --tan-media '<name>'` with the one that should receive the approvals.
-- **The bank offers no decoupled TAN method.** Kontor doesn't work with this account.
+- **The bank lists several TAN devices,** which are the phones or other devices you set up for approvals. Run `login --tan-media '<name>'` with the one that should receive the approvals.
+- **The bank offers no decoupled TAN method,** so no approval in an app without a number. Kontor doesn't work with this account.
 
 `login --history-from 2025-01-01` fetches older bookings. How far back a bank goes differs.
 
@@ -210,7 +210,7 @@ mkdir -p -m 700 ~/kontor-backups
   > ~/kontor-backups/"kontor-$(date +%F-%H%M).dump")
 ```
 
-The file holds all your bookings, so store it as carefully as the PIN, and keep a copy on another computer. To restore it on a new computer, create the configuration as above, and then, instead of `migrate`:
+The file holds all your bookings, so store it as carefully as the PIN, and keep a copy on another computer. To restore it on a new computer, create the configuration as above, and then, instead of `migrate` and the first login:
 
 ```sh
 docker compose up --detach --wait db
@@ -233,10 +233,11 @@ The web page shows balances, recent bookings, a search, and hints for Amazon and
 
 1. In GitHub, open Settings, Developer settings, [OAuth Apps](https://github.com/settings/developers), and create an app. The homepage URL is `http://localhost:3000`, and the authorization callback URL is `http://localhost:3000/api/auth/callback/github`. Generate a client secret.
 2. Look up the numeric ID of your account, which is `id` in the answer of `curl https://api.github.com/users/<your GitHub name>`.
-3. Add the app's client ID and your account's ID to `.env`:
+3. Add the app's client ID and your account's ID to `.env`. `KONTOR_USER` lets the page read the files from step 4; if it's already there from part 2, the second line does no harm.
 
    ```sh
    cat >> .env <<EOF
+   KONTOR_USER=$(id -u):$(id -g)
    KONTOR_WEB_URL=http://localhost:3000
    KONTOR_WEB_GITHUB_CLIENT_ID=<client ID>
    KONTOR_WEB_GITHUB_ACCOUNT_ID=<numeric ID>
@@ -254,7 +255,7 @@ The web page shows balances, recent bookings, a search, and hints for Amazon and
    docker compose up --detach --wait web
    ```
 
-If your user ID on this computer isn't 1000 (`id -u`), `.env` also needs `KONTOR_USER` as in part 2, or the page can't read these files.
+If this ends with `unhealthy`, `docker compose logs web` names the setting that is missing or wrong.
 
 Now open <http://localhost:3000>. If Kontor runs on a server, `ssh -L 3000:localhost:3000 <server>` on your own computer makes the same address work there. To open it from a phone, put a reverse proxy with HTTPS, such as Caddy, in front of port 3000, and use its address in `KONTOR_WEB_URL` and in the OAuth app. I keep mine in a private network and recommend that.
 

@@ -27,4 +27,4 @@ id=$(bank propose-payment --invoice 'invoice 4711' --payee 'Stadtwerke Köln' \
 bank approve-payment --id "$id" --iban DE02370501980001802057 --amount 89.99 |
   jq -e '.payment.status == "executed"'
 bank sync | jq -e '.transactionsAdded == 1'
-reader transactions --text 4711 | jq -e '.transactions | length == 1'
+reader transactions --text 'Rechnung 4711' | jq -e '.transactions | length == 1'

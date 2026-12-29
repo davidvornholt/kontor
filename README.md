@@ -22,7 +22,7 @@ It serves one person. I've only used it with one bank. There are no releases, `m
 
 ## Try it without a bank
 
-Kontor comes with a simulated bank, which holds invented accounts. With Git and [Docker](https://docs.docker.com/get-started/get-docker/), this takes a few minutes and contacts no real bank:
+Kontor comes with a simulated bank, which holds invented accounts. With Git and [Docker](https://docs.docker.com/get-started/get-docker/) (Compose 2.24.4 or newer), this takes a few minutes and contacts no real bank:
 
 ```sh
 git clone https://github.com/davidvornholt/kontor.git
@@ -43,12 +43,12 @@ For the simulated bank, only Git, Docker and an x86-64 computer; on ARM, such as
 | --- | --- |
 | A bank account with FinTS access and an approval app | Your bank. Some switch FinTS on only when you ask, and some don't offer it. |
 | The bank's FinTS address and bank code (BLZ) | Your bank, or the bank list you can get once you're registered (next row) |
-| A FinTS product registration number | You [register with the German banks' association](https://www.fints.org/de/hersteller/produktregistrierung) by e-mail. It's free and usually takes 10 to 15 working days. Kontor doesn't come with one. |
+| A FinTS product registration number | You [register with the German banks' association](https://www.fints.org/de/hersteller/produktregistrierung) by e-mail, with your address and a name for the product. The form is made for companies. It's free and usually takes 10 to 15 working days. Kontor doesn't come with one. |
 | Your online banking login name and PIN | You store them in files on your server. Anyone who can read them can see your accounts. |
 | A computer that is always on, with Docker | You. You also schedule the syncs and look after updates and backups. |
 | Your approval in the bank's app about every 90 days | You, at a terminal. Until then, syncs pause. |
 | For the web page: a GitHub account and an OAuth app | You create the app in GitHub's settings. To open the page from other devices, you also need HTTPS. |
-| For agents: an SSH key and a small client script | The setup guide has the script. |
+| For agents on another computer: an SSH server, a key and a small client script | You set up the server. The setup guide has the script. |
 
 The setup guide covers each of these. How your bank behaves is the part nobody can promise: the first login is the test.
 
