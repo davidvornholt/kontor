@@ -21,7 +21,7 @@ const Command = ({ text }: { readonly text: string }) => {
   const parts = text.split('`');
   return parts.map((part, index) =>
     index % 2 === 1 ? (
-      // biome-ignore lint/suspicious/noArrayIndexKey: The parts of a fixed sentence never move.
+      // eslint-disable-next-line react/no-array-index-key -- The parts of a fixed sentence never move.
       <code key={index} className="printer">
         {part}
       </code>
@@ -34,7 +34,7 @@ const Command = ({ text }: { readonly text: string }) => {
 // The office stamp on the statement: when Kontor last synced, and for how
 // long the bank's approval still holds.
 export const SyncStamp = ({ status }: { readonly status: ApprovalStatus }) => (
-  <p className="stamp inline-flex flex-col rounded-sm px-2.5 py-1 text-xs uppercase leading-snug tracking-wide">
+  <p className="stamp inline-flex flex-col rounded-sm px-2.5 py-1 text-xs leading-snug tracking-wide uppercase">
     <span>
       {status.lastSyncAt === null
         ? 'Never synced'
@@ -62,10 +62,10 @@ export const ApprovalNotice = ({
     return null;
   }
   return (
-    <div className="flex gap-3 rounded-sm border-2 border-alert bg-paper p-4 text-sm">
+    <div className="border-alert bg-paper flex gap-3 rounded-sm border-2 p-4 text-sm">
       <TriangleAlert
         aria-hidden="true"
-        className="size-5 shrink-0 text-alert"
+        className="text-alert size-5 shrink-0"
       />
       <p>
         <strong className="font-semibold">Balances may be out of date. </strong>

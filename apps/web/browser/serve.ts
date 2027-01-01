@@ -1,13 +1,7 @@
-// biome-ignore-all lint/style/useNamingConvention: The server's settings are environment variables.
-// biome-ignore lint/correctness/noNodejsModules: This script orchestrates the server process under Bun.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-// biome-ignore lint/correctness/noNodejsModules: This script orchestrates the server process under Bun.
 import { mkdir, writeFile } from 'node:fs/promises';
-// biome-ignore lint/correctness/noNodejsModules: This script orchestrates the server process under Bun.
 import { tmpdir } from 'node:os';
-// biome-ignore lint/correctness/noNodejsModules: This script orchestrates the server process under Bun.
 import { dirname, join } from 'node:path';
-// biome-ignore lint/correctness/noNodejsModules: This script orchestrates the server process under Bun.
 import process from 'node:process';
 import { serveOnFreshDatabase } from '@davidvornholt/browser-testing/fresh-database';
 import { seedSyntheticArchive } from '@kontor/archive/testing';

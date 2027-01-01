@@ -21,7 +21,7 @@ import { purchaseWindow, windowDays, windows } from './window';
 // order mail. Totals per order come from the archive, in cents.
 
 const MailHint = ({ children }: { readonly children: ReactNode }) => (
-  <p className="flex items-start gap-2 text-ink-muted text-sm">
+  <p className="text-ink-muted flex items-start gap-2 text-sm">
     <Mail aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
     <span>{children}</span>
   </p>
@@ -38,7 +38,7 @@ const WindowNav = ({ days }: { readonly days: number }) => (
         key={window.days}
         href={`/purchases?days=${window.days}`}
         aria-current={window.days === days ? 'page' : undefined}
-        className="rounded-sm border border-transparent px-2.5 py-1 text-ink-muted hover:text-ink aria-[current=page]:border-stamp aria-[current=page]:text-stamp"
+        className="text-ink-muted hover:text-ink aria-[current=page]:border-stamp aria-[current=page]:text-stamp rounded-sm border border-transparent px-2.5 py-1"
       >
         {window.label}
       </Link>
@@ -65,7 +65,7 @@ export const Purchases = async ({
         {amazon.orders.length === 0 ? (
           <EmptyLine>No Amazon order in this period.</EmptyLine>
         ) : (
-          <ul className="divide-y divide-rule">
+          <ul className="divide-rule divide-y">
             {amazon.orders.map((order) => (
               <li
                 key={`${order.orderNumber}-${order.currency}`}
@@ -137,7 +137,7 @@ export const Purchases = async ({
         {paypal.bookings.length === 0 ? (
           <EmptyLine>No PayPal booking in this period.</EmptyLine>
         ) : (
-          <ul className="divide-y divide-rule">
+          <ul className="divide-rule divide-y">
             {paypal.bookings.map((booking) => (
               <li key={booking.id} className="flex flex-col gap-1 py-1">
                 <BookingList bookings={[booking]} />
@@ -156,7 +156,7 @@ export const Purchases = async ({
                   ) : (
                     <>
                       Bought from{' '}
-                      <strong className="font-semibold text-ink">
+                      <strong className="text-ink font-semibold">
                         {booking.merchant}
                       </strong>
                       . Search for <Term>{booking.merchant}</Term>

@@ -19,11 +19,7 @@ import type {
 // what is new because every insert skips rows that exist.
 
 export type SyncOutcome =
-  | 'ok'
-  | 'skipped'
-  | 'approval_required'
-  | 'bank_rejected'
-  | 'error';
+  'ok' | 'skipped' | 'approval_required' | 'bank_rejected' | 'error';
 
 export type ApprovalEventKind =
   | 'approved'

@@ -23,10 +23,7 @@ import {
 // stuck on one page would, or with a request for approval before the next
 // page, once per dialog.
 export type ContinuationAnswer =
-  | 'next-page'
-  | 'refusal'
-  | 'same-mark'
-  | 'approval';
+  'next-page' | 'refusal' | 'same-mark' | 'approval';
 
 // Statements of this format arrive in a shape lib-fints cannot parse.
 export type BrokenStatements = 'none' | 'camt' | 'mt940';

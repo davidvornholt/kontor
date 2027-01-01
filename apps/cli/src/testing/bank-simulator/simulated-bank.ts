@@ -4,8 +4,8 @@ import type { SimulatedTanMedium } from './bank-parameters';
 import {
   answerCodes,
   approvalValid,
-  type BankState,
   bankDay,
+  type BankState,
   createBankState,
   type Dialog,
   findSegment,
@@ -75,9 +75,7 @@ const route = (
   dialog: Dialog,
   request: ReadonlyArray<RequestSegment>,
 ): ReadonlyArray<ResponseSegment> => {
-  const hktan = findSegment(request, 'HKTAN') as
-    | (RequestSegment & { readonly tanProcess?: string })
-    | undefined;
+  const hktan = findSegment(request, 'HKTAN');
   if (findSegment(request, 'HKEND') !== undefined) {
     state.dialogs.delete(dialog.id);
     return [messageAnswers([{ code: 100, text: textFor[100] ?? '' }])];
@@ -108,8 +106,7 @@ const handleMessage = (
   request: ReadonlyArray<RequestSegment>,
 ): Handled => {
   const header = findSegment(request, 'HNHBK') as
-    | { readonly dialogId?: string }
-    | undefined;
+    { readonly dialogId?: string } | undefined;
   const requestedId = header?.dialogId ?? '0';
   const dialog =
     requestedId === '0'
@@ -152,8 +149,7 @@ const tanProcessOf = (
 ): string | undefined =>
   (
     findSegment(request, 'HKTAN') as
-      | { readonly tanProcess?: string }
-      | undefined
+      { readonly tanProcess?: string } | undefined
   )?.tanProcess;
 
 // Messages answered with HTTP 503 before the bank sees them.
@@ -179,8 +175,7 @@ const respond = (
   request: ReadonlyArray<RequestSegment>,
 ): string => {
   const header = findSegment(request, 'HNHBK') as
-    | { readonly msgNr?: number }
-    | undefined;
+    { readonly msgNr?: number } | undefined;
   const { dialogId, segments } = handleMessage(state, request);
   const hasMessageAnswer = segments.some(
     (value) => value.kind === 'structured' && value.segId === 'HIRMG',

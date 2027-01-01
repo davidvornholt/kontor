@@ -64,28 +64,28 @@ const camtEntry = (transaction: SimulatedTransaction): string => {
       : `<MndtId>${xmlText(transaction.mandateReference)}</MndtId>`,
   ].join('');
   return (
-    '<Ntry>' +
+    `<Ntry>` +
     `<Amt Ccy="EUR">${decimal(transaction.amountCents, '.')}</Amt>` +
     `<CdtDbtInd>${isDebit ? 'DBIT' : 'CRDT'}</CdtDbtInd>` +
-    '<Sts><Cd>BOOK</Cd></Sts>' +
+    `<Sts><Cd>BOOK</Cd></Sts>` +
     `<BookgDt><Dt>${transaction.bookingDate}</Dt></BookgDt>` +
     `<ValDt><Dt>${transaction.valueDate}</Dt></ValDt>` +
     `<AcctSvcrRef>${xmlText(transaction.bankReference)}</AcctSvcrRef>` +
-    '<BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>RCDT</Cd><SubFmlyCd>ESCT</SubFmlyCd></Fmly></Domn></BkTxCd>' +
-    '<NtryDtls><TxDtls>' +
-    (references === '' ? '' : `<Refs>${references}</Refs>`) +
-    `<RltdPties><${party}><Nm>${xmlText(transaction.counterpartyName)}</Nm></${party}>` +
-    (transaction.counterpartyIban === undefined
-      ? ''
-      : `<${party}Acct><Id><IBAN>${transaction.counterpartyIban}</IBAN></Id></${party}Acct>`) +
-    '</RltdPties>' +
-    (transaction.counterpartyBic === undefined
-      ? ''
-      : `<RltdAgts><${agent}><FinInstnId><BICFI>${transaction.counterpartyBic}</BICFI></FinInstnId></${agent}></RltdAgts>`) +
-    `<RmtInf><Ustrd>${xmlText(transaction.remittance)}</Ustrd></RmtInf>` +
-    '</TxDtls></NtryDtls>' +
+    `<BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>RCDT</Cd><SubFmlyCd>ESCT</SubFmlyCd></Fmly></Domn></BkTxCd>` +
+    `<NtryDtls><TxDtls>${
+      references === '' ? '' : `<Refs>${references}</Refs>`
+    }<RltdPties><${party}><Nm>${xmlText(transaction.counterpartyName)}</Nm></${party}>${
+      transaction.counterpartyIban === undefined
+        ? ''
+        : `<${party}Acct><Id><IBAN>${transaction.counterpartyIban}</IBAN></Id></${party}Acct>`
+    }</RltdPties>${
+      transaction.counterpartyBic === undefined
+        ? ''
+        : `<RltdAgts><${agent}><FinInstnId><BICFI>${transaction.counterpartyBic}</BICFI></FinInstnId></${agent}></RltdAgts>`
+    }<RmtInf><Ustrd>${xmlText(transaction.remittance)}</Ustrd></RmtInf>` +
+    `</TxDtls></NtryDtls>` +
     `<AddtlNtryInf>${xmlText(transaction.bookingText)}</AddtlNtryInf>` +
-    '</Ntry>'
+    `</Ntry>`
   );
 };
 
@@ -101,16 +101,18 @@ export const camtDocument = (options: {
   const closing = options.account.bookedCents;
   const opening = closing - sum(options.transactions);
   const xml =
-    '<?xml version="1.0" encoding="UTF-8"?>' +
-    '<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.052.001.08">' +
-    '<BkToCstmrAcctRpt>' +
+    `<?xml version="1.0" encoding="UTF-8"?>` +
+    `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.052.001.08">` +
+    `<BkToCstmrAcctRpt>` +
     `<GrpHdr><MsgId>${options.reportId}</MsgId><CreDtTm>${options.to}T12:00:00+01:00</CreDtTm></GrpHdr>` +
     `<Rpt><Id>${options.reportId}</Id><ElctrncSeqNb>1</ElctrncSeqNb>` +
-    `<Acct><Id><IBAN>${options.account.iban}</IBAN></Id><Ccy>EUR</Ccy></Acct>` +
-    camtBalance('PRCD', opening, options.from) +
-    camtBalance('CLBD', closing, options.to) +
-    options.transactions.map(camtEntry).join('') +
-    '</Rpt></BkToCstmrAcctRpt></Document>';
+    `<Acct><Id><IBAN>${options.account.iban}</IBAN></Id><Ccy>EUR</Ccy></Acct>${camtBalance(
+      'PRCD',
+      opening,
+      options.from,
+    )}${camtBalance('CLBD', closing, options.to)}${options.transactions
+      .map(camtEntry)
+      .join('')}</Rpt></BkToCstmrAcctRpt></Document>`;
   return Buffer.from(xml, 'utf8').toString('latin1');
 };
 

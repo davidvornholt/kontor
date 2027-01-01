@@ -158,8 +158,7 @@ export type RequestSegment = {
 
 export const decodeRequest = (body: string): ReadonlyArray<RequestSegment> => {
   const text = Buffer.from(body, 'base64').toString('latin1');
-  return Message.decode(text)
-    .segments as unknown as ReadonlyArray<RequestSegment>;
+  return Message.decode(text).segments;
 };
 
 export const encodeBody = (message: string): string =>

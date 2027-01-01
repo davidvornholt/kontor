@@ -13,7 +13,7 @@ export type BankCredentials = {
   readonly url: string;
   readonly bankCode: string;
   readonly login: string;
-  readonly pin: Redacted.Redacted<string>;
+  readonly pin: Redacted.Redacted;
   readonly productId: string;
 };
 

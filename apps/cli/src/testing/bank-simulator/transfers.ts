@@ -1,7 +1,7 @@
 import { requestApproval } from './approvals';
 import {
-  type BankState,
   bankDay,
+  type BankState,
   type Dialog,
   findSegment,
   nextId,
@@ -305,12 +305,7 @@ export const handleTransfer = (
   const hkccs = findSegment(request, 'HKCCS');
   const hkvpp = findSegment(request, 'HKVPP');
   const hkvpa = findSegment(request, 'HKVPA');
-  const hktan = findSegment(request, 'HKTAN') as
-    | (RequestSegment & {
-        readonly tanProcess?: string;
-        readonly segId?: string;
-      })
-    | undefined;
+  const hktan = findSegment(request, 'HKTAN');
   const first = request.find((value) => value.header.segId.startsWith('HK'));
   const order = hkccs === undefined ? undefined : readOrder(hkccs);
   // The bank requires the check, and the pushTAN for the order.

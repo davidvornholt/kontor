@@ -228,6 +228,7 @@ const makeSession = (client: FinTSClient) => ({
   // Without a name, lib-fints sends "default", which a bank may refuse
   // with 9955 (the device name is unknown).
   needsTanMediaName: (): boolean =>
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-comparison -- lib-fints does not export the enum.
     client.config.selectedTanMethod?.tanMediaRequirement === tanMediaRequired &&
     client.config.tanMediaName === undefined,
   tanMedia: () =>

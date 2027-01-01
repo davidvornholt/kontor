@@ -1,7 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "agentGuidance": false,
-  "globalDependencies": ["biome.jsonc", "biome.base.jsonc"],
   "globalEnv": [
     "DATABASE_URL",
     "KONTOR_APPROVAL_VALIDITY_DAYS",
@@ -18,6 +17,9 @@
   ],
   "tasks": {
     "//#lint": {
+      "outputs": []
+    },
+    "//#fmt:check": {
       "outputs": []
     },
     "//#lint:fix": {

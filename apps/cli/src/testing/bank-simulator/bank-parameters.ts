@@ -1,5 +1,5 @@
 import type { SimulatedAccount } from './statements';
-import { type ResponseSegment, rawSegment, segment } from './wire';
+import { rawSegment, type ResponseSegment, segment } from './wire';
 
 // The bank and user parameter data a bank sends at dialog
 // initialisation, reduced to what Kontor uses: balances (HKSAL), CAMT and

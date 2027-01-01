@@ -92,7 +92,7 @@ const rejectedEnding = (
 const firstContact = (
   session: BankSession,
   progress: Progress,
-): Effect.Effect<Ending | undefined, never, never> =>
+): Effect.Effect<Ending | undefined> =>
   Effect.gen(function* () {
     const reply = yield* session.synchronize();
     progress.answers.push(...reply.answers);

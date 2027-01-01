@@ -105,7 +105,7 @@ export const BookingResults = async ({
           <BookingList bookings={found.transactions.map(bookingLine)} />
         )}
         {found.more ? (
-          <p className="border-rule border-t border-dashed pt-3 text-ink-muted text-sm">
+          <p className="border-rule text-ink-muted border-t border-dashed pt-3 text-sm">
             Showing the newest {pageSize}. Narrow the search to see older ones
             {search.active ? '; the totals count every match' : ''}.
           </p>

@@ -11,8 +11,8 @@ import { type CallFailure, PaymentError } from './errors/errors';
 import {
   compactIban,
   eurosOf,
-  type PaymentRow,
   paymentCents,
+  type PaymentRow,
   paymentView,
   readPayment,
 } from './payment-proposals';

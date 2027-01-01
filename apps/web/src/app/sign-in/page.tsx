@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-// biome-ignore lint/correctness/noUnresolvedImports: Biome's resolver misses React's Suspense, which @types/react declares as a namespace constant.
 import { Suspense } from 'react';
 import { signInWithGitHub } from '@/shared/auth/actions';
 import { sessionFor } from '@/shared/auth/session';
@@ -48,7 +47,7 @@ const SignIn = async ({
       {problem === null ? null : (
         <p
           role="alert"
-          className="rounded-sm border-2 border-alert px-3 py-2 text-sm"
+          className="border-alert rounded-sm border-2 px-3 py-2 text-sm"
         >
           {problem}
         </p>
@@ -56,7 +55,7 @@ const SignIn = async ({
       <form action={signInWithGitHub}>
         <button
           type="submit"
-          className="flex w-full items-center justify-center gap-2 rounded-sm bg-ink px-4 py-2.5 font-medium text-paper hover:bg-ink/85"
+          className="bg-ink text-paper hover:bg-ink/85 flex w-full items-center justify-center gap-2 rounded-sm px-4 py-2.5 font-medium"
         >
           <GitHubMark />
           Sign in with GitHub
@@ -73,9 +72,9 @@ export default function SignInPage({
 }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4">
-      <div className="torn-edge flex flex-col gap-5 bg-paper px-6 pt-9 pb-7 shadow-[0_1px_2px_oklch(0.3_0.04_255/0.15)]">
+      <div className="torn-edge bg-paper flex flex-col gap-5 px-6 pt-9 pb-7 shadow-[0_1px_2px_oklch(0.3_0.04_255/0.15)]">
         <div className="flex flex-col gap-1">
-          <h1 className="casual font-bold text-3xl tracking-tight">Kontor</h1>
+          <h1 className="casual text-3xl font-bold tracking-tight">Kontor</h1>
           <p className="text-ink-muted text-sm">
             The bank archive, to read. Only its owner can sign in.
           </p>

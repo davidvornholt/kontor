@@ -22,6 +22,7 @@ const transferLimitCents = 100_000;
 
 // The harness of the running test file, which starts it before its tests
 // with startPaymentHarness() and closes it after them.
+// eslint-disable-next-line import/no-mutable-exports -- Tests read the harness that the function below starts.
 export let harness: Harness;
 
 // A harness with a database of its own and a logged-in simulated bank.

@@ -56,7 +56,7 @@ const closedAddress = () => {
     fetch: () => new Response(''),
   });
   const url = `http://127.0.0.1:${server.port}/`;
-  server.stop(true);
+  void server.stop(true);
   return url;
 };
 

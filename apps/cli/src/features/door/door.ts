@@ -19,7 +19,7 @@ export const doorCommands = [
 // Longer lines are not something an agent needs.
 const maxLength = 2000;
 
-// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what the door refuses.
+// eslint-disable-next-line no-control-regex -- control characters are what the door refuses.
 const controlCharacter = /[\u0000-\u001f\u007f]/u;
 
 type Quote = '"' | "'";

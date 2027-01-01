@@ -145,7 +145,7 @@ describe('a wrong PIN', () => {
       });
       const before = harness.bank.log.length;
       for (const _ of [1, 2, 3]) {
-        // biome-ignore lint/performance/noAwaitInLoops: the syncs run one after another, as the timer runs them.
+        // eslint-disable-next-line no-await-in-loop -- the syncs run one after another, as the timer runs them.
         const skipped = await harness.run(runSync());
         expect(skipped.outcome).toBe('skipped');
         expect(skipped.message).toContain('the bank refused the last attempt');

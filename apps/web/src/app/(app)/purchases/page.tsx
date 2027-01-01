@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-// biome-ignore lint/correctness/noUnresolvedImports: Biome's resolver misses React's Suspense, which @types/react declares as a namespace constant.
 import { Suspense } from 'react';
 import { Purchases } from '@/features/purchases/purchases';
 import type { SearchParams } from '@/shared/search-params';
@@ -15,7 +14,7 @@ export default function PurchasesPage({
   return (
     <>
       <div className="flex flex-col gap-1">
-        <h1 className="casual font-bold text-3xl tracking-tight">Purchases</h1>
+        <h1 className="casual text-3xl font-bold tracking-tight">Purchases</h1>
         <p className="text-ink-muted text-sm">
           Amazon and PayPal bookings, with what to search your mail for to find
           what they paid for.

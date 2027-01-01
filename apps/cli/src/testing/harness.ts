@@ -129,7 +129,7 @@ export const startHarness = async (
       );
     },
     close: async () => {
-      bank.stop();
+      await bank.stop();
       await Bun.$`rm -rf ${directory}`;
       await database.drop();
     },

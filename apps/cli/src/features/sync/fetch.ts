@@ -167,16 +167,15 @@ const fetchAccount = (
       stop: statements?.stop,
     };
   }).pipe(
-    Effect.catch(
-      (error): Effect.Effect<AccountStep> =>
-        Effect.succeed({
-          data: undefined,
-          answers: [],
-          stop: {
-            _tag: error._tag === 'BankCallError' ? 'Unclear' : 'Failed',
-            message: error.message,
-          },
-        }),
+    Effect.catch((error): Effect.Effect<AccountStep> =>
+      Effect.succeed({
+        data: undefined,
+        answers: [],
+        stop: {
+          _tag: error._tag === 'BankCallError' ? 'Unclear' : 'Failed',
+          message: error.message,
+        },
+      }),
     ),
   );
 

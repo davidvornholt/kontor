@@ -100,7 +100,7 @@ describe('GitHub sign-in', () => {
       ['GET', '/api/auth/list-accounts'],
       ['POST', '/api/auth/callback/github'],
     ] as const) {
-      // biome-ignore lint/performance/noAwaitInLoops: One request after another keeps the failure readable.
+      // eslint-disable-next-line no-await-in-loop -- One request after another keeps the failure readable.
       const response = await handleAuthRequest(
         auth,
         new Request(`${origin}${path}`, {
