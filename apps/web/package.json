@@ -12,7 +12,7 @@
     "test:browser": "playwright test"
   },
   "dependencies": {
-    "@fontsource-variable/recursive": "5.3.1",
+    "@fontsource-variable/recursive": "6.0.1",
     "@kontor/archive": "workspace:*",
     "@kontor/db": "workspace:*",
     "better-auth": "^1.7.32",
