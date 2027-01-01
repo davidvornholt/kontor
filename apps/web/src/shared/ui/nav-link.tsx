@@ -16,7 +16,7 @@ export const NavLink = ({
     <Link
       href={href}
       aria-current={current ? 'page' : undefined}
-      className="rounded-sm px-2 py-1 text-ink-muted underline-offset-6 hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:decoration-stamp"
+      className="text-ink-muted hover:text-ink aria-[current=page]:text-ink aria-[current=page]:decoration-stamp rounded-sm px-2 py-1 underline-offset-6 aria-[current=page]:font-semibold aria-[current=page]:underline aria-[current=page]:decoration-2"
     >
       {children}
     </Link>

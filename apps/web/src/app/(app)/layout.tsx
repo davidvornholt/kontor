@@ -12,7 +12,7 @@ export default function ArchiveLayout({
       <header className="flex flex-wrap items-center gap-x-6 gap-y-2 py-5">
         <Link
           href="/"
-          className="casual rounded-sm font-bold text-2xl tracking-tight"
+          className="casual rounded-sm text-2xl font-bold tracking-tight"
         >
           Kontor
         </Link>
@@ -24,7 +24,7 @@ export default function ArchiveLayout({
         <form action={signOut}>
           <button
             type="submit"
-            className="flex items-center gap-1.5 rounded-sm px-2 py-1 text-ink-muted text-sm hover:text-ink"
+            className="text-ink-muted hover:text-ink flex items-center gap-1.5 rounded-sm px-2 py-1 text-sm"
           >
             <LogOut aria-hidden="true" className="size-4" />
             Sign out
@@ -32,7 +32,7 @@ export default function ArchiveLayout({
         </form>
       </header>
       <main className="flex flex-1 flex-col gap-8">{children}</main>
-      <footer className="pt-10 text-ink-muted text-xs">
+      <footer className="text-ink-muted pt-10 text-xs">
         Read-only. Nothing here can change anything at the bank.
       </footer>
     </div>

@@ -5,7 +5,6 @@ import {
 } from '@kontor/archive/queries';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
-// biome-ignore lint/correctness/noUnresolvedImports: Biome's resolver misses React's Suspense, which @types/react declares as a namespace constant.
 import { Suspense } from 'react';
 import { emptyFilter } from '@/features/bookings/search';
 import { ApprovalNotice, SyncStamp } from '@/features/overview/approval-notice';
@@ -37,7 +36,7 @@ const Overview = async () => {
             No accounts yet. They appear after the first sync.
           </EmptyLine>
         ) : (
-          <ul className="divide-y divide-rule">
+          <ul className="divide-rule divide-y">
             {accounts.map((account) => {
               const balance = balances.find(
                 (entry) => entry.iban === account.iban,
@@ -62,7 +61,7 @@ const Overview = async () => {
                       <Amount
                         amount={balance.booked ?? '0.00'}
                         currency={balance.currency}
-                        className="font-semibold text-2xl sm:text-3xl"
+                        className="text-2xl font-semibold sm:text-3xl"
                       />
                       <p className="text-ink-muted text-xs">
                         on {formatDay(balance.balanceDate)}
@@ -90,7 +89,7 @@ const Overview = async () => {
         aside={
           <Link
             href="/bookings"
-            className="flex items-center gap-1 rounded-sm text-sm text-stamp underline-offset-4 hover:underline"
+            className="text-stamp flex items-center gap-1 rounded-sm text-sm underline-offset-4 hover:underline"
           >
             Search bookings
             <ArrowRight aria-hidden="true" className="size-4" />

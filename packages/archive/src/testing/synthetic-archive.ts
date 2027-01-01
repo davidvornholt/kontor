@@ -169,7 +169,7 @@ export const seedSyntheticArchive = async (
     );
     for (const [index, booking] of bookings().entries()) {
       const date = addDays(today, -booking.daysAgo);
-      // biome-ignore lint/performance/noAwaitInLoops: one connection inside one transaction takes its statements one after another.
+      // eslint-disable-next-line no-await-in-loop -- one connection inside one transaction takes its statements one after another.
       await client.query(
         `insert into bank_transaction (account_id, fingerprint, occurrence, booking_date, value_date, amount_cents, currency,
            counterparty_name, remittance, booking_text, source_format, raw, sync_run_id)

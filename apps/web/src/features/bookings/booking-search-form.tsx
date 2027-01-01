@@ -107,7 +107,7 @@ export const BookingSearchForm = ({
           <div
             id={problemListId}
             role="alert"
-            className="col-span-2 rounded-sm border-2 border-alert bg-paper py-3 pr-4 pl-8 text-sm sm:col-span-6"
+            className="border-alert bg-paper col-span-2 rounded-sm border-2 py-3 pr-4 pl-8 text-sm sm:col-span-6"
           >
             <ul className="list-disc">
               {problems.map((problem) => (
@@ -119,14 +119,14 @@ export const BookingSearchForm = ({
         <div className="col-span-2 flex items-center gap-4 sm:col-span-6">
           <button
             type="submit"
-            className="flex items-center gap-2 rounded-sm bg-ink px-4 py-2 font-medium text-paper hover:bg-ink/85"
+            className="bg-ink text-paper hover:bg-ink/85 flex items-center gap-2 rounded-sm px-4 py-2 font-medium"
           >
             <Search aria-hidden="true" className="size-4" />
             Search
           </button>
           <a
             href="/bookings"
-            className="rounded-sm text-ink-muted text-sm underline-offset-4 hover:underline"
+            className="text-ink-muted rounded-sm text-sm underline-offset-4 hover:underline"
           >
             Clear
           </a>

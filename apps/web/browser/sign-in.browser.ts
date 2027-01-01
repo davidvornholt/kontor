@@ -2,7 +2,7 @@ import {
   syntheticCurrentAccount,
   syntheticHolder,
 } from '@kontor/archive/testing';
-import { test as base, expect } from '@playwright/test';
+import { expect, test as base } from '@playwright/test';
 import { scan, test } from './pages';
 
 // Without a session, nothing answers with archive data: pages send the

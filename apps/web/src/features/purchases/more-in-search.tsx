@@ -11,7 +11,7 @@ export const MoreInSearch = ({
   readonly text: string;
   readonly from: string;
 }) => (
-  <p className="border-rule border-t border-dashed pt-3 text-ink-muted text-sm">
+  <p className="border-rule text-ink-muted border-t border-dashed pt-3 text-sm">
     Showing the newest {purchaseLimit}.{' '}
     <Link
       href={`/bookings?${new URLSearchParams({ text, from }).toString()}`}

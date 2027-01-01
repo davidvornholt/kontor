@@ -84,8 +84,8 @@ beforeEach(async () => {
   client = await loggedInClient();
 });
 
-afterEach(() => {
-  bank.stop();
+afterEach(async () => {
+  await bank.stop();
 });
 
 describe('a transfer to a payee whose name matches', () => {

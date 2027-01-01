@@ -23,11 +23,9 @@ export const checkCredentials = (
   request: ReadonlyArray<RequestSegment>,
 ): ReadonlyArray<ResponseSegment> | undefined => {
   const signature = findSegment(request, 'HNSHK') as
-    | { readonly key?: { readonly userId?: string } }
-    | undefined;
+    { readonly key?: { readonly userId?: string } } | undefined;
   const signatureEnd = findSegment(request, 'HNSHA') as
-    | { readonly customSignature?: { readonly pin?: string } }
-    | undefined;
+    { readonly customSignature?: { readonly pin?: string } } | undefined;
   const reject = (code: number, text: string) => [
     messageAnswers([{ code: 9050, text: textFor[9050] ?? '' }]),
     segmentAnswers([{ code, text }]),

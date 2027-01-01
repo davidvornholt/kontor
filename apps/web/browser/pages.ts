@@ -1,11 +1,11 @@
 import { scanWcag22AaViolations } from '@davidvornholt/browser-testing/axe';
-import type * as playwright from '@playwright/test';
-import { test as base, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test as base } from '@playwright/test';
 
 // Every page must load without an uncaught error and without a single script
 // running from booking text: the synthetic archive carries a remittance that
 // would call alert() if it ever became markup.
-export const test = base.extend<{ readonly healthyPage: playwright.Page }>({
+export const test = base.extend<{ readonly healthyPage: Page }>({
   healthyPage: async ({ page }, use) => {
     const errors: Array<string> = [];
     const dialogs: Array<string> = [];
@@ -20,6 +20,6 @@ export const test = base.extend<{ readonly healthyPage: playwright.Page }>({
   },
 });
 
-export const scan = async (page: playwright.Page) => {
+export const scan = async (page: Page) => {
   expect(await scanWcag22AaViolations(page)).toEqual([]);
 };

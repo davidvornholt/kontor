@@ -54,11 +54,7 @@ export type Dialog = {
 // its header, so that it decodes without any answer; it is a redirect to an
 // address nothing listens on; or it never arrives.
 export type LostReplies =
-  | 'none'
-  | 'garbled'
-  | 'truncated'
-  | 'redirected'
-  | 'withheld';
+  'none' | 'garbled' | 'truncated' | 'redirected' | 'withheld';
 
 export type PendingApproval = {
   readonly dialogId: string;

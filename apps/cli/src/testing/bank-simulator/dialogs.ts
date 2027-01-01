@@ -21,8 +21,8 @@ import {
   balanceOrder,
   orderResponse,
   reachesBeyondExemption,
-  type StatementRequest,
   statementOrder,
+  type StatementRequest,
 } from './orders';
 import {
   messageAnswers,
@@ -50,8 +50,7 @@ const initPayload = (
 ): ReadonlyArray<ResponseSegment> => {
   const hkidn = findSegment(request, 'HKIDN');
   const hkvvb = findSegment(request, 'HKVVB') as
-    | { readonly bpdVersion?: number; readonly updVersion?: number }
-    | undefined;
+    { readonly bpdVersion?: number; readonly updVersion?: number } | undefined;
   const { bankCode, login, holder } = state.options;
   return [
     segmentAnswers(
@@ -127,16 +126,9 @@ export const initDialog = (
   dialog: Dialog,
   request: ReadonlyArray<RequestSegment>,
 ): ReadonlyArray<ResponseSegment> => {
-  const hktan = findSegment(request, 'HKTAN') as
-    | (RequestSegment & {
-        readonly tanProcess?: string;
-        readonly segId?: string;
-        readonly tanMedia?: string;
-      })
-    | undefined;
+  const hktan = findSegment(request, 'HKTAN');
   const signature = findSegment(request, 'HNSHK') as
-    | { readonly secFunc?: number }
-    | undefined;
+    { readonly secFunc?: number } | undefined;
   const payload = () => initPayload(state, request);
   // Without the two-step method (security function 999, the one-step
   // method) the bank only hands out its parameters in a synchronisation,
