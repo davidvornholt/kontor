@@ -1,6 +1,7 @@
 ---
 name: kontor
-description: Look up the user's bank bookings, balances and spending totals in Kontor's read-only archive, match Amazon and PayPal bookings to their order mails with pim, and propose paying an invoice for the user to approve. Use when the user asks about a payment, a charge, a refund, how much the user spent, which order a bank booking belongs to, or wants an invoice paid.
+description: Look up the user's bank bookings, balances and spending totals in Kontor's read-only archive, match Amazon and PayPal bookings to their order mails with pim, and propose paying an invoice for the user to approve. Only the user starts it, because bank data is private.
+disable-model-invocation: true
 ---
 
 # Kontor
